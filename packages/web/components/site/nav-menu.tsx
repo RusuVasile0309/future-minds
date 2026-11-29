@@ -65,7 +65,7 @@ export function NavMenu({
     "absolute left-0 h-0.5 w-6 rounded-full bg-current transition-all duration-300 ease-in-out"
 
   const itemClass =
-    "rounded-xl px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+    "rounded-xl px-3 py-2.5 text-[15.4px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
 
   return (
     <div className={cn("relative", className)} ref={ref}>

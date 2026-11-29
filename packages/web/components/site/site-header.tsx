@@ -6,12 +6,12 @@ import { NavMenu } from "@/components/site/nav-menu"
 import { StickyHeader } from "@/components/site/sticky-header"
 import { auth } from "@/auth"
 
-const LOGO_SIZE = 30
-// Logo Nova: 1.1× înălțimea wordmark-ului pe mobil/tabletă (≈33px) și încă 1.1×
-// pe ecran mare (≈36px). Înălțimile sunt aplicate prin clase Tailwind literale
-// (`h-[33px]` / `lg:h-[36px]`) — JIT-ul nu poate genera clase interpolate dinamic.
-const NOVA_SIZE = Math.round(LOGO_SIZE * 1.1) // 33
-const NOVA_SIZE_LG = Math.round(NOVA_SIZE * 1.1) // 36
+const LOGO_SIZE = 39
+// Logo Nova: 1.1× înălțimea wordmark-ului pe mobil/tabletă (≈43px) și încă 1.1×
+// pe ecran mare (≈47px). Înălțimile sunt aplicate prin clase Tailwind literale
+// (`h-[43px]` / `lg:h-[47px]`) — JIT-ul nu poate genera clase interpolate dinamic.
+const NOVA_SIZE = Math.round(LOGO_SIZE * 1.1) // 43
+const NOVA_SIZE_LG = Math.round(NOVA_SIZE * 1.1) // 47
 const NOVA_RATIO = 400 / 220.35 // ≈ 1.815
 
 const NAV = [
@@ -49,7 +49,7 @@ export async function SiteHeader() {
             alt="Nova Power & Gas"
             height={NOVA_SIZE_LG}
             width={Math.round(NOVA_SIZE_LG * NOVA_RATIO)}
-            className="h-[33px] w-auto lg:h-[36px]"
+            className="h-[43px] w-auto lg:h-[47px]"
             priority
           />
         </span>
@@ -62,7 +62,7 @@ export async function SiteHeader() {
             <Link
               key={item.href}
               href={item.href}
-              className="rounded-xl px-3 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
+              className="rounded-xl px-3 py-2 text-[15.4px] font-medium text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground"
             >
               {item.label}
             </Link>
@@ -81,7 +81,7 @@ export async function SiteHeader() {
           ) : (
             <Link
               href="/autentificare/intra"
-              className="rounded-xl px-3 py-2 text-sm font-semibold text-primary transition-colors hover:bg-secondary"
+              className="rounded-xl px-3 py-2 text-[15.4px] font-semibold text-primary transition-colors hover:bg-secondary"
             >
               Autentificare
             </Link>
