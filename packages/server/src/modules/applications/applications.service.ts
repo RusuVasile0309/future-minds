@@ -2,13 +2,8 @@ import { sql } from "../../database/db"
 import { SettingsService } from "../settings/settings.service"
 import { FilesService } from "../files/files.service"
 import { sendApplicationConfirmation } from "../../lib/email"
-import {
-  FORM_SCHEMA,
-  isFieldVisible,
-  validateFieldValue,
-  computeIncomePerMember,
-  INCOME_PER_MEMBER_THRESHOLD,
-} from "@fm/shared"
+import { FORM_SCHEMA, INCOME_PER_MEMBER_THRESHOLD } from "@fm/shared"
+import { computeCompletion, incomeOverThreshold, invalidValues, missingRequired } from "./completion"
 import type {
   Application,
   ApplicationStatus,
@@ -16,7 +11,6 @@ import type {
   ApplicationDetail,
   ApplicantUser,
   AnswerValue,
-  FormSection,
   EvaluatorScores,
 } from "@fm/shared"
 
@@ -75,7 +69,7 @@ function toApplicant(row: Record<string, unknown>): ApplicantUser {
 }
 
 // Nume afișat: întâi din răspunsurile formularului, apoi din profilul contului.
-function deriveFullName(answers: Record<string, AnswerValue>, row: Record<string, unknown>): string {
+export function deriveFullName(answers: Record<string, AnswerValue>, row: Record<string, unknown>): string {
   const a = (k: string) => {
     const v = answers?.[k]
     return typeof v === "string" ? v.trim() : ""
@@ -92,36 +86,6 @@ function deriveFullName(answers: Record<string, AnswerValue>, row: Record<string
   const name = row.u_name as string | null
   if (name && name.trim()) return name.trim()
   return (row.email as string | null) ?? "—"
-}
-
-// Completarea formularului: câmpuri vizibile completate / total câmpuri vizibile
-// (obligatorii și opționale; fără cele derivate sau arhivate). Fișierele contează
-// drept completate dacă există cel puțin un document încărcat pe câmp.
-function computeCompletion(
-  answers: Record<string, AnswerValue>,
-  fileKeys: Set<string>
-): { filled: number; total: number } {
-  let filled = 0
-  let total = 0
-  for (const section of FORM_SCHEMA) {
-    for (const field of section.fields) {
-      if (field.derived || field.archived || !isFieldVisible(field, answers)) continue
-      total++
-      if (field.type === "file") {
-        if (fileKeys.has(field.key)) filled++
-        continue
-      }
-      const v = answers[field.key]
-      const empty =
-        v === undefined ||
-        v === null ||
-        v === "" ||
-        (Array.isArray(v) && v.length === 0) ||
-        (field.type === "boolean" && typeof v !== "boolean")
-      if (!empty) filled++
-    }
-  }
-  return { filled, total }
 }
 
 function toSummary(row: Record<string, unknown>): ApplicationSummary {
@@ -190,19 +154,19 @@ export class ApplicationsService {
 
     const files = await FilesService.listForApplication(app.id)
     const fileKeys = new Set(files.map((f) => f.fieldKey))
-    const missing = this.missingRequired(FORM_SCHEMA, app.answers, fileKeys)
+    const missing = missingRequired(FORM_SCHEMA, app.answers, fileKeys)
     if (missing.length > 0) {
       throw new ApplicationError(`Completează câmpurile obligatorii: ${missing.join(", ")}`, 400)
     }
 
-    const invalid = this.invalidValues(FORM_SCHEMA, app.answers)
+    const invalid = invalidValues(FORM_SCHEMA, app.answers)
     if (invalid.length > 0) {
       throw new ApplicationError(`Valori invalide: ${invalid.join(", ")}`, 400)
     }
 
     // Criteriu de venit: nu se poate trimite dacă venitul net/membru ≥ prag.
-    const perMember = computeIncomePerMember(app.answers)
-    if (perMember !== null && perMember >= INCOME_PER_MEMBER_THRESHOLD) {
+    const perMember = incomeOverThreshold(app.answers)
+    if (perMember !== null) {
       throw new ApplicationError(
         `Venitul net pe membru de familie (${perMember} lei) depășește pragul de ${INCOME_PER_MEMBER_THRESHOLD} lei — nu îndeplinești criteriul de venit.`,
         400
@@ -254,53 +218,6 @@ export class ApplicationsService {
     } catch (e) {
       console.error("[applications] Eroare la emailul de confirmare:", e)
     }
-  }
-
-  private static missingRequired(
-    sections: FormSection[],
-    answers: Record<string, AnswerValue>,
-    fileKeys: Set<string>
-  ): string[] {
-    const missing: string[] = []
-    for (const section of sections) {
-      for (const field of section.fields) {
-        // Câmpurile derivate (ex. statut orfan) nu se completează manual.
-        if (field.derived) continue
-        if (!field.required) continue
-        // Câmpurile ascunse de condiții (ex. venit părinte decedat) nu se cer.
-        if (!isFieldVisible(field, answers)) continue
-        if (field.type === "file") {
-          if (!fileKeys.has(field.key)) missing.push(field.label)
-          continue
-        }
-        // Consimțăminte: trebuie bifate explicit (true).
-        if (field.requiredTrue) {
-          if (answers[field.key] !== true) missing.push(field.label)
-          continue
-        }
-        const v = answers[field.key]
-        const empty =
-          v === undefined ||
-          v === null ||
-          v === "" ||
-          (Array.isArray(v) && v.length === 0) ||
-          (field.type === "boolean" && typeof v !== "boolean")
-        if (empty) missing.push(field.label)
-      }
-    }
-    return missing
-  }
-
-  // Câmpuri completate cu valori invalide (format email/telefon, interval note etc.).
-  private static invalidValues(sections: FormSection[], answers: Record<string, AnswerValue>): string[] {
-    const invalid: string[] = []
-    for (const section of sections) {
-      for (const field of section.fields) {
-        if (field.derived || !isFieldVisible(field, answers)) continue
-        if (validateFieldValue(field, answers[field.key] ?? null, answers)) invalid.push(field.label)
-      }
-    }
-    return invalid
   }
 
   // ── Admin ────────────────────────────────────────────────────────────────────

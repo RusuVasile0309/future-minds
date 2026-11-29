@@ -23,7 +23,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
               <FutureMindsLogo variant="mark" size={26} />
               <span className="font-mono text-xs uppercase tracking-[0.16em] text-muted-foreground">Admin</span>
             </Link>
-            <AdminNav />
+            <AdminNav role={session?.role} />
           </div>
           <div className="flex items-center gap-3">
             <Link href="/" className="hidden text-sm text-muted-foreground hover:text-foreground sm:inline">

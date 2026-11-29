@@ -8,5 +8,7 @@ export { RankingService, RankingError } from "./modules/ranking/ranking.service"
 export { computeIncomePerMember, rankAll, INCOME_KEY, DEFAULT_INCOME_CONFIG } from "./modules/ranking/scoring"
 export { StorageError, ALLOWED_DOC_TYPES } from "./lib/storage"
 export { sendApplicationConfirmation } from "./lib/email"
+export { AnalyticsService } from "./modules/analytics/analytics.service"
+export { EmailsService, EmailError, BULK_EMAIL_BATCH_SIZE } from "./modules/emails/emails.service"
 
 // Further service modules are re-exported here as they are added (users).

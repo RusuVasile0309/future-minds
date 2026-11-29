@@ -7,6 +7,8 @@ import type { ApiResponse, UserRole } from "@fm/shared"
 // aceleași ecrane, dar nu poate acționa asupra lor.
 export const CAN_VIEW: readonly UserRole[] = ["ADMIN", "SUPER_USER"]
 export const CAN_MUTATE: readonly UserRole[] = ["SUPER_USER"]
+// Ecrane vizibile doar pentru SUPER_USER (ex. Analytics).
+export const SUPER_USER_ONLY: readonly UserRole[] = ["SUPER_USER"]
 
 type Guard<T> =
   | { ok: true; userId: string; role: UserRole }

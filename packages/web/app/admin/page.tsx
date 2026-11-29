@@ -1,6 +1,7 @@
 import type { Metadata } from "next"
 import Link from "next/link"
-import { Users, Trophy, UserCog, Settings, ArrowRight } from "lucide-react"
+import { auth } from "@/auth"
+import { Users, Trophy, UserCog, Settings, ArrowRight, BarChart3 } from "lucide-react"
 
 export const metadata: Metadata = { title: "Panou admin" }
 
@@ -10,6 +11,14 @@ const CARDS = [
     icon: Users,
     title: "Candidați",
     body: "Vezi toate aplicațiile trimise, cu răspunsuri, documente și status de evaluare.",
+    ready: true,
+  },
+  {
+    href: "/admin/analytics",
+    icon: BarChart3,
+    title: "Analytics",
+    superOnly: true,
+    body: "Pâlnia de înscriere, cine e aproape gata și ce îi lipsește, profilul candidaților.",
     ready: true,
   },
   {
@@ -23,7 +32,7 @@ const CARDS = [
     href: "/admin/utilizatori",
     icon: UserCog,
     title: "Utilizatori",
-    body: "Gestionează conturile și rolurile (Student · Admin · Super user).",
+    body: "Gestionează conturile și rolurile și trimite emailuri către utilizatorii filtrați.",
     ready: true,
   },
   {
@@ -35,7 +44,10 @@ const CARDS = [
   },
 ]
 
-export default function AdminDashboardPage() {
+export default async function AdminDashboardPage() {
+  const session = await auth()
+  const cards = CARDS.filter((c) => !("superOnly" in c && c.superOnly) || session?.role === "SUPER_USER")
+
   return (
     <div className="container py-12">
       <p className="eyebrow">Portal admin</p>
@@ -46,7 +58,7 @@ export default function AdminDashboardPage() {
       </p>
 
       <div className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {CARDS.map((c) => {
+        {cards.map((c) => {
           const Card = (
             <div
               className={`h-full rounded-2xl border border-border bg-card p-7 transition-colors ${

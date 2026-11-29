@@ -5,7 +5,7 @@ import type { User, UserRole, RefreshToken, VerificationToken } from "@fm/shared
 
 const BCRYPT_ROUNDS = 12
 
-function toUser(row: Record<string, unknown>): User {
+export function toUser(row: Record<string, unknown>): User {
   return {
     id: row.id as string,
     name: row.name as string | null,

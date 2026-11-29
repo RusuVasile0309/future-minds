@@ -22,7 +22,7 @@ interface SmtpConfig {
   from: string
 }
 
-function getConfig(): SmtpConfig | null {
+export function getConfig(): SmtpConfig | null {
   const host = process.env.SMTP_HOST?.trim()
   const user = process.env.SMTP_USER?.trim()
   const pass = process.env.SMTP_PASS
@@ -32,7 +32,7 @@ function getConfig(): SmtpConfig | null {
 }
 
 let transporter: Transporter | null = null
-function getTransporter(cfg: SmtpConfig): Transporter {
+export function getTransporter(cfg: SmtpConfig): Transporter {
   if (!transporter) {
     transporter = nodemailer.createTransport({
       host: cfg.host,
@@ -44,7 +44,7 @@ function getTransporter(cfg: SmtpConfig): Transporter {
   return transporter
 }
 
-function escapeHtml(s: string): string {
+export function escapeHtml(s: string): string {
   return s.replace(
     /[&<>"']/g,
     (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]!
@@ -83,7 +83,7 @@ function collectSections(
 }
 
 // Paleta de brand FutureMinds (identitatea vizuală — vezi tailwind.config.ts).
-const BRAND = {
+export const BRAND = {
   ink: "#1E2F40", // navy profund — titluri
   slate: "#44586D", // text secundar
   primary: "#4D6B8A", // albastru-ardezie — accent
@@ -92,12 +92,12 @@ const BRAND = {
   amber: "#F2B544", // accent cald
   white: "#FFFFFF",
 }
-const FONT_BODY =
+export const FONT_BODY =
   "'Inter',-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif"
-const FONT_DISPLAY = "'Poppins','Segoe UI',Roboto,Helvetica,Arial,sans-serif"
+export const FONT_DISPLAY = "'Poppins','Segoe UI',Roboto,Helvetica,Arial,sans-serif"
 
 // Baza publică de la care se servesc asset-urile din packages/web/public.
-function appBaseUrl(): string {
+export function appBaseUrl(): string {
   const url = process.env.NEXT_PUBLIC_APP_URL || process.env.AUTH_URL || "https://burse-future-minds.ro"
   return url.replace(/\/+$/, "")
 }

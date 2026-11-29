@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from "react"
 import { ChevronLeft, ChevronRight } from "lucide-react"
 
 // 0 = toate rândurile pe o singură pagină.
-const PAGE_SIZES = [25, 50, 100, 0] as const
+const PAGE_SIZES = [10, 25, 50, 100, 0] as const
 
 // Paginare pe client: întoarce felia curentă + starea pentru <Pagination />.
 // Revine la prima pagină când se schimbă numărul total (ex. la căutare/filtrare).

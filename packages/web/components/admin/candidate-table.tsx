@@ -6,34 +6,13 @@ import { ArrowRight, ChevronDown, ChevronsUpDown, ChevronUp, Paperclip, Search }
 import { useCandidates, useRankingResults } from "@/app/network/admin"
 import { StatusBadge } from "@/components/apply/status-badge"
 import { Input } from "@/components/ui/input"
+import { Pagination, usePagination } from "@/components/admin/pagination"
+import { PERIODS, STATUS_FILTERS, completionPercent, inLastHours, ts, type StatusFilter } from "@/components/admin/filters"
 import { cn } from "@/lib/utils"
 import type { ApplicationStatus, ScoredApplication } from "@fm/shared"
 
-type Filter = ApplicationStatus | "all"
 type SortKey = "name" | "status" | "createdAt" | "submittedAt" | "fileCount" | "score" | "completion"
 type SortDir = "asc" | "desc"
-
-const FILTERS: { value: Filter; label: string }[] = [
-  { value: "all", label: "Toate" },
-  { value: "draft", label: "Draft" },
-  { value: "submitted", label: "Trimise" },
-  { value: "under_review", label: "În evaluare" },
-  { value: "accepted", label: "Acceptate" },
-  { value: "waitlist", label: "Așteptare" },
-  { value: "rejected", label: "Respinse" },
-]
-
-// Ferestre de timp pentru filtrul „Perioadă" (în ore; 0 = oricând).
-const PERIODS: { hours: number; label: string }[] = [
-  { hours: 0, label: "Oricând" },
-  { hours: 1, label: "Ultima oră" },
-  { hours: 3, label: "Ultimele 3 ore" },
-  { hours: 7, label: "Ultimele 7 ore" },
-  { hours: 24, label: "Ultimele 24 de ore" },
-  { hours: 48, label: "Ultimele 2 zile" },
-  { hours: 24 * 7, label: "Ultimele 7 zile" },
-  { hours: 24 * 30, label: "Ultimele 30 de zile" },
-]
 
 type PeriodField = "submittedAt" | "createdAt"
 
@@ -55,20 +34,12 @@ function formatTime(d: Date | string | null): string {
   return new Date(d).toLocaleTimeString("ro-RO", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Bucharest" })
 }
 
-function completionPercent(c: { filled: number; total: number }): number {
-  return c.total ? Math.round((c.filled / c.total) * 100) : 0
-}
-
-function ts(d: Date | string | null): number {
-  return d ? new Date(d).getTime() : 0
-}
-
 export function CandidateTable() {
   const { data, isLoading, error } = useCandidates()
   // Scorul de ranking din config-ul de lucru curent (previzualizare).
   const results = useRankingResults("draft")
   const [query, setQuery] = useState("")
-  const [filter, setFilter] = useState<Filter>("all")
+  const [filter, setFilter] = useState<StatusFilter>("all")
   const [periodHours, setPeriodHours] = useState(0)
   const [periodField, setPeriodField] = useState<PeriodField>("submittedAt")
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: "submittedAt", dir: "desc" })
@@ -83,11 +54,7 @@ export function CandidateTable() {
   // Aplicațiile din fereastra de timp aleasă (după trimitere sau după începere).
   const inPeriod = useMemo(() => {
     if (!periodHours) return data ?? []
-    const since = Date.now() - periodHours * 3_600_000
-    return (data ?? []).filter((a) => {
-      const t = a[periodField]
-      return t != null && ts(t) >= since
-    })
+    return (data ?? []).filter((a) => inLastHours(a[periodField], periodHours))
   }, [data, periodHours, periodField])
 
   const counts = useMemo(() => {
@@ -135,6 +102,7 @@ export function CandidateTable() {
       }
     })
   }, [inPeriod, query, filter, sort, scoreById])
+  const { pageItems, ...pagination } = usePagination(rows)
 
   function toggleSort(key: SortKey) {
     setSort((s) =>
@@ -159,7 +127,7 @@ export function CandidateTable() {
     <div>
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex flex-wrap gap-1.5">
-          {FILTERS.map((f) => (
+          {STATUS_FILTERS.map((f) => (
             <button
               key={f.value}
               onClick={() => setFilter(f.value)}
@@ -226,7 +194,7 @@ export function CandidateTable() {
               </tr>
             </thead>
             <tbody className="divide-y divide-border/60">
-              {rows.map((a, i) => (
+              {pageItems.map((a, i) => (
                 <tr
                   key={a.id}
                   className="group transition-colors hover:bg-secondary/40 motion-safe:animate-fade-rise"
@@ -271,6 +239,7 @@ export function CandidateTable() {
         {rows.length === 0 ? (
           <p className="px-5 py-8 text-center text-sm text-muted-foreground">Niciun candidat nu se potrivește filtrului.</p>
         ) : null}
+        <Pagination {...pagination} />
       </div>
     </div>
   )

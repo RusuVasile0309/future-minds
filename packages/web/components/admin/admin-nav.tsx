@@ -5,10 +5,12 @@ import Link from "next/link"
 import { usePathname } from "next/navigation"
 import { ExternalLink } from "lucide-react"
 import { cn } from "@/lib/utils"
+import type { UserRole } from "@fm/shared"
 
 const LINKS = [
   { href: "/admin", label: "Panou", exact: true },
   { href: "/admin/candidati", label: "Candidați" },
+  { href: "/admin/analytics", label: "Analytics", superOnly: true },
   { href: "/admin/ranking", label: "Ranking" },
   { href: "/admin/utilizatori", label: "Utilizatori" },
   { href: "/admin/setari", label: "Setări" },
@@ -17,10 +19,12 @@ const LINKS = [
 /**
  * Navigarea portalului admin. Pe desktop (md+) rutele apar inline; pe mobil
  * sunt strânse într-un meniu burger (același pattern ca `NavMenu` de pe site),
- * pentru că cele cinci rute depășeau lățimea ecranului.
+ * pentru că rutele depășeau lățimea ecranului.
  */
-export function AdminNav() {
+export function AdminNav({ role }: { role?: UserRole }) {
   const pathname = usePathname()
+  // Rutele marcate `superOnly` se ascund pentru ceilalți admini.
+  const links = LINKS.filter((l) => !("superOnly" in l && l.superOnly) || role === "SUPER_USER")
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
 
@@ -57,7 +61,7 @@ export function AdminNav() {
     <>
       {/* Desktop — rute inline */}
       <nav className="hidden items-center gap-1 md:flex">
-        {LINKS.map((l) => (
+        {links.map((l) => (
           <Link
             key={l.href}
             href={l.href}
@@ -106,7 +110,7 @@ export function AdminNav() {
           )}
         >
           <nav className="flex flex-col p-2">
-            {LINKS.map((l) => (
+            {links.map((l) => (
               <Link
                 key={l.href}
                 href={l.href}

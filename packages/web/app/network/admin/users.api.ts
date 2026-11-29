@@ -1,8 +1,8 @@
 import { apiRequest } from "../utils/request"
-import type { User, UserRole, AdminSettings } from "@fm/shared"
+import type { User, UserRole, UserWithApplication, AdminSettings } from "@fm/shared"
 
 export const usersApi = {
-  list: () => apiRequest<User[]>("/api/admin/users"),
+  list: () => apiRequest<UserWithApplication[]>("/api/admin/users"),
 
   setRole: (id: string, role: UserRole) =>
     apiRequest<User>(`/api/admin/users/${id}/role`, { method: "PATCH", body: JSON.stringify({ role }) }),
