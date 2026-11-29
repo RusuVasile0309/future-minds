@@ -24,7 +24,7 @@ export function SiteFooter() {
                 aria-label="Nova Power&Gas"
                 className="inline-flex items-center transition-opacity hover:opacity-80"
               >
-                <Image src="/nova-logo.svg" alt="Nova Power&Gas" width={400} height={220} className="h-16 w-auto" />
+                <Image src="/nova-logo.svg" alt="Nova Power&Gas" width={400} height={220} className="h-[51px] w-auto md:h-16" />
               </a>
               <a
                 href="https://www.instagram.com/rotaractsamvs/"
@@ -33,7 +33,7 @@ export function SiteFooter() {
                 aria-label="Rotaract Cluj-Napoca SAMVS"
                 className="inline-flex items-center transition-opacity hover:opacity-80"
               >
-                <Image src="/rac-logo.png" alt="Rotaract Cluj-Napoca SAMVS" width={1332} height={388} className="h-16 w-auto" />
+                <Image src="/rac-logo.png" alt="Rotaract Cluj-Napoca SAMVS" width={1332} height={388} className="h-[51px] w-auto md:h-16" />
               </a>
             </div>
           </div>
