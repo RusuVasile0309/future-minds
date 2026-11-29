@@ -13,6 +13,9 @@ import { clearDependentAnswers } from "@/lib/content/form-options"
 import {
   applyComputedFields,
   applyCnpBirthDate,
+  effectiveValue,
+  fieldForAnswers,
+  hasRomanianId,
   applyParentRules,
   computeIncomePerMember,
   getFormSchema,
@@ -315,6 +318,7 @@ export function ApplicationForm() {
               <div className="mt-8 grid grid-cols-1 gap-x-4 gap-y-6 sm:grid-cols-12 sm:gap-y-7 lg:gap-x-6 lg:gap-y-9">
                 {section!.fields
                   .filter((field) => !field.derived && isFieldVisible(field, answers))
+                  .map((f) => fieldForAnswers(f, answers))
                   .map((field) => {
                     const value = answers[field.key] ?? null
                     return (
@@ -619,8 +623,8 @@ function IncomeSummary({ answers }: { answers: Record<string, AnswerValue> }) {
 function isFieldDisabled(field: FormField, answers: Record<string, AnswerValue>): boolean {
   if (field.key === "mother_supports") return answers.mother_deceased === true
   if (field.key === "father_supports") return answers.father_deceased === true
-  // Data nașterii e mereu read-only: se completează automat din CNP.
-  if (field.key === "birth_date") return true
+  // Data nașterii e read-only cu buletin românesc (se completează din CNP); altfel se introduce manual.
+  if (field.key === "birth_date") return hasRomanianId(answers)
   return false
 }
 
@@ -902,7 +906,8 @@ function SubmittedView({
   )
 }
 
-function formatAnswer(field: FormField, value: AnswerValue, files: ApplicationFile[]): string {
+function formatAnswer(field: FormField, raw: AnswerValue, files: ApplicationFile[]): string {
+  const value = effectiveValue(field, raw)
   if (field.type === "file") {
     const mine = files.filter((f) => f.fieldKey === field.key)
     return mine.length ? mine.map((f) => f.fileName).join(", ") : "-"

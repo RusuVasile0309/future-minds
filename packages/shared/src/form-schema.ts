@@ -65,6 +65,7 @@ interface FieldSpec {
   visibleWhen?: VisibleWhen
   requiredTrue?: boolean
   checkbox?: boolean
+  defaultChecked?: boolean
   colSpan?: number
   computed?: ComputedField
   derived?: boolean
@@ -112,6 +113,14 @@ const SECTIONS: SectionSpec[] = [
     fields: [
       { key: "last_name", label: "Nume", type: "text", required: true, colSpan: 6, validation: { inputFilter: "name" } },
       { key: "first_name", label: "Prenume", type: "text", required: true, colSpan: 6, validation: { inputFilter: "name" } },
+      {
+        // Debifat = act de identitate străin: CNP fără validare, data nașterii manuală.
+        key: "romanian_id",
+        label: "Sunt cetățean român, cu buletin românesc",
+        type: "boolean",
+        checkbox: true,
+        defaultChecked: true,
+      },
       {
         key: "cnp",
         label: "CNP",
@@ -533,6 +542,7 @@ function buildField(spec: FieldSpec, sectionId: string, sortOrder: number): Form
     visibleWhen: spec.visibleWhen,
     requiredTrue: spec.requiredTrue,
     checkbox: spec.checkbox,
+    defaultChecked: spec.defaultChecked,
     colSpan: spec.colSpan,
     computed: spec.computed,
     derived: spec.derived,
@@ -666,6 +676,36 @@ export interface CnpInfo {
   birthDate: string | null
 }
 
+/** Candidatul are buletin românesc? Bifa e implicit bifată (`undefined` = da). */
+export function hasRomanianId(answers: Record<string, unknown>): boolean {
+  return answers.romanian_id !== false
+}
+
+/** Valoarea efectivă a unui câmp: bifele cu `defaultChecked` neatinse iau valoarea implicită. */
+export function effectiveValue<T>(field: FormField, value: T): T | boolean {
+  return field.type === "boolean" && field.defaultChecked !== undefined && (value === null || value === undefined)
+    ? field.defaultChecked
+    : value
+}
+
+/**
+ * Câmpul așa cum se afișează pentru răspunsurile date: fără buletin românesc,
+ * CNP-ul nu mai are format impus, iar data nașterii se completează manual.
+ */
+export function fieldForAnswers(field: FormField, answers: Record<string, unknown>): FormField {
+  if (hasRomanianId(answers)) return field
+  if (field.key === "cnp") {
+    return {
+      ...field,
+      label: "CNP / număr de identificare",
+      helpText: "Numărul din actul tău de identificare.",
+      validation: { inputFilter: "digits" },
+    }
+  }
+  if (field.key === "birth_date") return { ...field, helpText: "Introdu data nașterii." }
+  return field
+}
+
 /** Parsează și validează un CNP. Returnează `null` dacă nu are exact 13 cifre. */
 export function parseCnp(cnp: string): CnpInfo | null {
   if (!/^\d{13}$/.test(cnp)) return null
@@ -720,6 +760,8 @@ export function validateFieldValue(
     return null
   }
   if (field.key === "cnp") {
+    // Act de identitate străin: se acceptă orice număr, fără verificări.
+    if (answers && !hasRomanianId(answers)) return null
     const info = typeof value === "string" ? parseCnp(value.trim()) : null
     if (!info) return "CNP-ul trebuie să conțină exact 13 cifre."
     if (!info.valid) return "CNP invalid. Verifică cifrele introduse."
@@ -754,6 +796,8 @@ export function validateFieldValue(
  * ambigue (7/8/9) sau incomplete lasă câmpul neatins, ca fallback editabil.
  */
 export function applyCnpBirthDate(answers: Record<string, unknown>): void {
+  // Fără buletin românesc, data nașterii se introduce manual.
+  if (!hasRomanianId(answers)) return
   const cnp = answers.cnp
   if (typeof cnp !== "string") return
   const info = parseCnp(cnp.trim())

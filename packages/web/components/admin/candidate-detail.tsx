@@ -13,7 +13,7 @@ import {
 } from "@/app/network/admin"
 import { StatusBadge } from "@/components/apply/status-badge"
 import { cn } from "@/lib/utils"
-import { isFieldVisible } from "@fm/shared"
+import { effectiveValue, isFieldVisible } from "@fm/shared"
 import type {
   AnswerValue,
   ApplicationDetail,
@@ -432,7 +432,8 @@ function FileLink({ applicationId, file }: { applicationId: string; file: Applic
   )
 }
 
-function formatAnswer(field: FormField, value: AnswerValue): string {
+function formatAnswer(field: FormField, raw: AnswerValue): string {
+  const value = effectiveValue(field, raw)
   if (value === null || value === undefined || value === "") return "-"
   if (field.type === "boolean") return value ? "Da" : "Nu"
   if (Array.isArray(value)) {

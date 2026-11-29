@@ -1,5 +1,5 @@
 import nodemailer, { type Transporter } from "nodemailer"
-import { FORM_SCHEMA, isFieldVisible } from "@fm/shared"
+import { FORM_SCHEMA, effectiveValue, isFieldVisible } from "@fm/shared"
 import type { AnswerValue, ApplicationFile, FormField } from "@fm/shared"
 
 // Trimitere de emailuri prin SMTP (Brevo pe free tier, dar merge cu orice SMTP).
@@ -52,7 +52,8 @@ export function escapeHtml(s: string): string {
 }
 
 // Transformă valoarea unui câmp într-un text lizibil pentru email. `null` = de omis.
-function formatValue(field: FormField, value: AnswerValue, files: ApplicationFile[]): string | null {
+function formatValue(field: FormField, raw: AnswerValue, files: ApplicationFile[]): string | null {
+  const value = effectiveValue(field, raw)
   if (field.type === "file") {
     const names = files.filter((f) => f.fieldKey === field.key).map((f) => f.fileName)
     return names.length ? names.join(", ") : null

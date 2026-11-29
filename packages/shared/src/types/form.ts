@@ -87,6 +87,8 @@ export interface FormField {
   requiredTrue?: boolean
   // Boolean afișat ca o singură bifă (implicit nebifată = „Nu"), nu ca butoane Da/Nu.
   checkbox?: boolean
+  // Valoarea unei bife când candidatul n-a atins-o (implicit `false`).
+  defaultChecked?: boolean
   // Lățime pe un grid de 12 coloane (implicit 12 = rând întreg). Ex: 9 = 75%, 3 = 25%.
   colSpan?: number
   // Câmp calculat automat (read-only) — valoarea se derivă din alte câmpuri.

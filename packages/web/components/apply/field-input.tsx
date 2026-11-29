@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button"
 import { useUploadFile, useDeleteFile } from "@/app/network/applications"
 import { resolveFieldOptions } from "@/lib/content/form-options"
 import { cn } from "@/lib/utils"
+import { effectiveValue } from "@fm/shared"
 import type { AnswerValue, ApplicationFile, FormField } from "@fm/shared"
 
 // Tipurile de câmp care folosesc „floating label" (eticheta stă în input când e
@@ -198,7 +199,7 @@ export function FieldInput({
             <input
               id={field.key}
               type="checkbox"
-              checked={value === true}
+              checked={effectiveValue(field, value) === true}
               disabled={disabled}
               onChange={(e) => onChange(e.target.checked)}
               className="size-4 rounded border-input accent-[color:hsl(var(--primary))]"
