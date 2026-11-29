@@ -202,7 +202,7 @@ export class AnalyticsService {
     }
     const topMissing = [...missingCounts.values()].sort((a, b) => b.count - a.count).slice(0, 15)
 
-    // Secțiune completă = toate câmpurile ei vizibile sunt completate.
+    // Secțiune completă = toate câmpurile ei obligatorii vizibile sunt completate.
     const sectionCompletion = FORM_SCHEMA.filter((s) =>
       s.fields.some((f) => !f.derived && !f.archived)
     ).map((s) => ({

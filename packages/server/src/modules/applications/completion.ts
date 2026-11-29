@@ -20,9 +20,14 @@ function isEmpty(field: FormField, v: AnswerValue | undefined): boolean {
   )
 }
 
+// Câmpuri obligatorii care NU intră în procentul de completare. Codul poștal a
+// devenit obligatoriu târziu (nov. 2026): candidații care au trecut deja de pasul
+// de adresă fără el nu trebuie să apară ca având ceva lipsă.
+const EXCLUDED_FROM_COMPLETION = new Set(["postal_code"])
+
 /**
- * Câmpuri vizibile completate / total câmpuri vizibile (obligatorii și opționale;
- * fără cele derivate sau arhivate) + lista celor goale. Fișierele contează drept
+ * Câmpuri obligatorii vizibile completate / total (fără opționale, derivate,
+ * arhivate sau excluse explicit) + lista celor goale. Fișierele contează drept
  * completate dacă există cel puțin un document încărcat pe câmp.
  */
 export function analyzeCompletion(
@@ -34,7 +39,8 @@ export function analyzeCompletion(
   const missing: MissingField[] = []
   for (const section of FORM_SCHEMA) {
     for (const field of section.fields) {
-      if (field.derived || field.archived || !isFieldVisible(field, answers)) continue
+      if (!field.required || field.derived || field.archived || EXCLUDED_FROM_COMPLETION.has(field.key)) continue
+      if (!isFieldVisible(field, answers)) continue
       total++
       const done = field.type === "file" ? fileKeys.has(field.key) : !isEmpty(field, answers[field.key])
       if (done) filled++

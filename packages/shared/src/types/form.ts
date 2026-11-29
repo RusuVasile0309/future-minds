@@ -85,6 +85,8 @@ export interface FormField {
   visibleWhen?: VisibleWhen
   // Câmp boolean care trebuie să fie `true` pentru a trece validarea (consimțăminte).
   requiredTrue?: boolean
+  // Boolean afișat ca o singură bifă (implicit nebifată = „Nu"), nu ca butoane Da/Nu.
+  checkbox?: boolean
   // Lățime pe un grid de 12 coloane (implicit 12 = rând întreg). Ex: 9 = 75%, 3 = 25%.
   colSpan?: number
   // Câmp calculat automat (read-only) — valoarea se derivă din alte câmpuri.

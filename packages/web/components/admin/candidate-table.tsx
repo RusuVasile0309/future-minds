@@ -314,7 +314,7 @@ function CompletionCell({ completion }: { completion: { filled: number; total: n
   return (
     <span
       className="inline-flex items-center gap-2"
-      title={`${completion.filled} din ${completion.total} câmpuri completate`}
+      title={`${completion.filled} din ${completion.total} câmpuri obligatorii completate`}
     >
       <span className="h-1.5 w-14 overflow-hidden rounded-full bg-secondary">
         <span

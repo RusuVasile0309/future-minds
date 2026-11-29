@@ -191,6 +191,22 @@ export function FieldInput({
       )
 
     case "boolean":
+      // Bifă simplă: nebifat (implicit) = „Nu".
+      if (field.checkbox) {
+        return (
+          <label htmlFor={field.key} className="flex cursor-pointer items-center gap-3 text-sm font-medium">
+            <input
+              id={field.key}
+              type="checkbox"
+              checked={value === true}
+              disabled={disabled}
+              onChange={(e) => onChange(e.target.checked)}
+              className="size-4 rounded border-input accent-[color:hsl(var(--primary))]"
+            />
+            {field.label}
+          </label>
+        )
+      }
       return (
         <div className="flex gap-2">
           {[

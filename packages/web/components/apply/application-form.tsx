@@ -667,9 +667,9 @@ function FieldRow({
 }) {
   const spanClass = COL_SPAN[field.colSpan ?? 12] ?? "sm:col-span-12"
 
-  // Câmpuri cu etichetă flotantă (text/număr/select/dată): numele e în input,
-  // deci nu mai punem etichetă deasupra. Textul de ajutor coboară sub input.
-  if (fieldFloats(field)) {
+  // Câmpuri cu etichetă flotantă (text/număr/select/dată) sau bife simple: numele e
+  // în input / lângă bifă, deci nu mai punem etichetă deasupra. Textul de ajutor coboară sub input.
+  if (fieldFloats(field) || (field.type === "boolean" && field.checkbox)) {
     return (
       <div
         id={`field-row-${field.key}`}

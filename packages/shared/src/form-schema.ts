@@ -64,6 +64,7 @@ interface FieldSpec {
   dependsOn?: string[]
   visibleWhen?: VisibleWhen
   requiredTrue?: boolean
+  checkbox?: boolean
   colSpan?: number
   computed?: ComputedField
   derived?: boolean
@@ -144,7 +145,7 @@ const SECTIONS: SectionSpec[] = [
       { key: "entrance", label: "Scară", type: "text", colSpan: 6 },
       { key: "floor", label: "Etaj", type: "text", colSpan: 6 },
       { key: "apartment", label: "Apartament", type: "text", colSpan: 6 },
-      { key: "postal_code", label: "Cod poștal", type: "text", validation: { maxLength: 6, inputFilter: "digits" } },
+      { key: "postal_code", label: "Cod poștal", type: "text", required: true, validation: { maxLength: 6, inputFilter: "digits" } },
       {
         // Se colectează în continuare, dar NU mai e criteriu de ranking (nov. 2026).
         key: "environment",
@@ -321,7 +322,7 @@ const SECTIONS: SectionSpec[] = [
     id: "finance",
     title: "Situație financiară",
     fields: [
-      { key: "student_employed", label: "Sunt angajat", type: "boolean" },
+      { key: "student_employed", label: "Sunt angajat", type: "boolean", required: true },
       {
         key: "student_income",
         label: "Venit net lunar (RON)",
@@ -333,8 +334,8 @@ const SECTIONS: SectionSpec[] = [
       },
       { key: "mother_last_name", label: "Nume mamă", type: "text", required: true, colSpan: 6, validation: { inputFilter: "name" } },
       { key: "mother_first_name", label: "Prenume mamă", type: "text", required: true, colSpan: 6, validation: { inputFilter: "name" } },
-      { key: "mother_deceased", label: "Mama este decedată", type: "boolean", colSpan: 6 },
-      { key: "mother_supports", label: "Mama mă susține financiar", type: "boolean", colSpan: 6 },
+      { key: "mother_deceased", label: "Mama este decedată", type: "boolean", required: true, colSpan: 6 },
+      { key: "mother_supports", label: "Mama mă susține financiar", type: "boolean", required: true, colSpan: 6 },
       {
         key: "mother_income",
         label: "Venit net lunar mamă (RON)",
@@ -345,8 +346,8 @@ const SECTIONS: SectionSpec[] = [
       },
       { key: "father_last_name", label: "Nume tată", type: "text", required: true, colSpan: 6, validation: { inputFilter: "name" } },
       { key: "father_first_name", label: "Prenume tată", type: "text", required: true, colSpan: 6, validation: { inputFilter: "name" } },
-      { key: "father_deceased", label: "Tatăl este decedat", type: "boolean", colSpan: 6 },
-      { key: "father_supports", label: "Tata mă susține financiar", type: "boolean", colSpan: 6 },
+      { key: "father_deceased", label: "Tatăl este decedat", type: "boolean", required: true, colSpan: 6 },
+      { key: "father_supports", label: "Tata mă susține financiar", type: "boolean", required: true, colSpan: 6 },
       {
         key: "father_income",
         label: "Venit net lunar tată (RON)",
@@ -386,10 +387,10 @@ const SECTIONS: SectionSpec[] = [
       // mai e criteriu de ranking separat — intră în „family_status".
       { key: "orphan_one_parent", label: "Orfan de un părinte", type: "boolean", derived: true },
       { key: "orphan_both_parents", label: "Orfan de ambii părinți", type: "boolean", derived: true },
-      { key: "institutionalized", label: "Instituționalizat / plasament", type: "boolean", scorable: true },
-      { key: "disability_certificate", label: "Certificat de handicap", type: "boolean", scorable: true },
+      { key: "institutionalized", label: "Instituționalizat / plasament", type: "boolean", checkbox: true, scorable: true },
+      { key: "disability_certificate", label: "Certificat de handicap", type: "boolean", checkbox: true, scorable: true },
       // Bifă completată de candidat; intră în „family_status", deci nu mai e scorabilă separat.
-      { key: "single_parent_family", label: "Familie monoparentală", type: "boolean" },
+      { key: "single_parent_family", label: "Familie monoparentală", type: "boolean", checkbox: true },
     ],
   },
   {
@@ -398,7 +399,7 @@ const SECTIONS: SectionSpec[] = [
     description:
       "Implicarea în job, proiecte și voluntariat arată dezvoltarea ta personală și profesională. Bifează ce ți se aplică și descrie pe scurt fiecare experiență.",
     fields: [
-      { key: "implicare_job", label: "Am un job", type: "boolean", colSpan: 12 },
+      { key: "implicare_job", label: "Am un job", type: "boolean", checkbox: true, colSpan: 12 },
       {
         key: "implicare_job_detail",
         label: "Descrie jobul tău",
@@ -407,7 +408,7 @@ const SECTIONS: SectionSpec[] = [
         helpText: "Unde lucrezi, ce rol ai și de cât timp.",
         visibleWhen: { all: [{ field: "implicare_job", truthy: true }] },
       },
-      { key: "implicare_proiecte", label: "Sunt implicat în proiecte", type: "boolean", colSpan: 12 },
+      { key: "implicare_proiecte", label: "Sunt implicat în proiecte", type: "boolean", checkbox: true, colSpan: 12 },
       {
         key: "implicare_proiecte_detail",
         label: "Descrie proiectele tale",
@@ -416,7 +417,7 @@ const SECTIONS: SectionSpec[] = [
         helpText: "Proiecte academice, personale sau profesionale la care ai contribuit.",
         visibleWhen: { all: [{ field: "implicare_proiecte", truthy: true }] },
       },
-      { key: "implicare_voluntariat", label: "Fac voluntariat", type: "boolean", colSpan: 12 },
+      { key: "implicare_voluntariat", label: "Fac voluntariat", type: "boolean", checkbox: true, colSpan: 12 },
       {
         key: "implicare_voluntariat_detail",
         label: "Descrie activitatea de voluntariat",
@@ -531,6 +532,7 @@ function buildField(spec: FieldSpec, sectionId: string, sortOrder: number): Form
     dependsOn: spec.dependsOn,
     visibleWhen: spec.visibleWhen,
     requiredTrue: spec.requiredTrue,
+    checkbox: spec.checkbox,
     colSpan: spec.colSpan,
     computed: spec.computed,
     derived: spec.derived,
