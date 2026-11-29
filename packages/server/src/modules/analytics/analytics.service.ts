@@ -15,7 +15,8 @@ import type {
 
 const TZ = "Europe/Bucharest"
 const DAY_MS = 86_400_000
-const NEAR_COMPLETE_PERCENT = 80
+// Pragul minim pentru lista „Aproape gata"; clientul filtrează mai departe (60/70/80%).
+const NEAR_COMPLETE_PERCENT = 60
 
 const STATUSES: ApplicationStatus[] = ["draft", "submitted", "under_review", "accepted", "rejected", "waitlist"]
 
@@ -80,36 +81,48 @@ async function lastEmailByUser(): Promise<Map<string, Date>> {
   }
 }
 
-async function emailStats(): Promise<AnalyticsOverview["emails"]> {
-  try {
-    const [r] = await sql`
-      SELECT
-        COUNT(*) FILTER (WHERE status = 'sent') AS sent,
-        COUNT(*) FILTER (WHERE status = 'sent' AND sent_at > NOW() - INTERVAL '7 days') AS last7
-      FROM email_log
-    `
-    return { sent: Number(r.sent ?? 0), last7Days: Number(r.last7 ?? 0) }
-  } catch {
-    return null
-  }
-}
-
 function countBy(values: (string | null | undefined)[], limit?: number): CountItem[] {
   const m = new Map<string, number>()
   for (const v of values) {
     const k = v == null || v === "" ? "Necompletat" : String(v)
     m.set(k, (m.get(k) ?? 0) + 1)
   }
+  // „Necompletat" (draft-uri care n-au ajuns la câmp) stă mereu la final, în afara top-ului.
+  const empty = m.get("Necompletat")
+  m.delete("Necompletat")
   const items = [...m.entries()].map(([label, count]) => ({ label, count })).sort((a, b) => b.count - a.count)
-  if (!limit || items.length <= limit) return items
+  const tail = empty ? [{ label: "Necompletat", count: empty }] : []
+  if (!limit || items.length <= limit) return [...items, ...tail]
   const rest = items.slice(limit).reduce((s, i) => s + i.count, 0)
-  return [...items.slice(0, limit), { label: "Altele", count: rest }]
+  return [...items.slice(0, limit), { label: "Altele", count: rest }, ...tail]
 }
 
 function optionLabel(key: string, value: AnswerValue | undefined): string | null {
   if (value == null || value === "") return null
   const field = FORM_SCHEMA.flatMap((s) => s.fields).find((f) => f.key === key)
   return field?.options?.find((o) => o.value === String(value))?.label ?? String(value)
+}
+
+// Universitate × an de studiu: anii în ordinea din formular,
+// universitățile după numărul total de aplicații.
+function universityByYear(apps: { answers: Record<string, AnswerValue> }[]): (CountItem & { years: CountItem[] })[] {
+  const yearOptions = FORM_SCHEMA.flatMap((s) => s.fields).find((f) => f.key === "study_year")?.options ?? []
+  const byUni = new Map<string, Map<string, number>>()
+  for (const a of apps) {
+    const uni = optionLabel("university", a.answers.university) ?? "Necompletat"
+    const year = optionLabel("study_year", a.answers.study_year) ?? "Necompletat"
+    const years = byUni.get(uni) ?? new Map<string, number>()
+    years.set(year, (years.get(year) ?? 0) + 1)
+    byUni.set(uni, years)
+  }
+  const order = [...yearOptions.map((o) => o.label), "Necompletat"]
+  return [...byUni.entries()]
+    .map(([label, years]) => ({
+      label,
+      count: [...years.values()].reduce((s, n) => s + n, 0),
+      years: order.filter((y) => years.has(y)).map((y) => ({ label: y, count: years.get(y)! })),
+    }))
+    .sort((a, b) => (a.label === "Necompletat" ? 1 : b.label === "Necompletat" ? -1 : b.count - a.count))
 }
 
 function numeric(v: AnswerValue | undefined): number | null {
@@ -122,20 +135,12 @@ function mean(values: (number | null)[]): number | null {
   return xs.length ? Math.round((xs.reduce((a, b) => a + b, 0) / xs.length) * 100) / 100 : null
 }
 
-function median(values: number[]): number | null {
-  if (!values.length) return null
-  const xs = [...values].sort((a, b) => a - b)
-  const mid = Math.floor(xs.length / 2)
-  return xs.length % 2 ? xs[mid] : (xs[mid - 1] + xs[mid]) / 2
-}
-
 export class AnalyticsService {
   static async overview(): Promise<AnalyticsOverview> {
     const cohort = await currentCohort()
-    const [apps, students, emails] = await Promise.all([
+    const [apps, students] = await Promise.all([
       loadApplications(cohort),
       sql`SELECT id, created_at FROM users WHERE role = 'STUDENT'`,
-      emailStats(),
     ])
 
     const analyzed = apps.map((a) => {
@@ -243,12 +248,8 @@ export class AnalyticsService {
       count: drafts.filter((d) => today - d.updatedAt.getTime() > days * DAY_MS).length,
     }))
 
-    const hoursToSubmit = apps
-      .filter((a) => a.submittedAt)
-      .map((a) => (a.submittedAt!.getTime() - a.createdAt.getTime()) / 3_600_000)
-    const medianHours = median(hoursToSubmit)
-
-    const ans = (k: string) => submitted.map((a) => a.answers[k])
+    // Profilul se face pe toate aplicațiile începute (draft-uri incluse), nu doar pe cele trimise.
+    const ans = (k: string) => apps.map((a) => a.answers[k])
 
     return {
       cohort,
@@ -262,7 +263,6 @@ export class AnalyticsService {
         avgDraftCompletion: drafts.length
           ? Math.round(drafts.reduce((s, d) => s + d.percent, 0) / drafts.length)
           : 0,
-        medianHoursToSubmit: medianHours === null ? null : Math.round(medianHours * 10) / 10,
         incomeBlocked: drafts.filter((d) => incomeOverThreshold(d.answers) !== null).length,
       },
       statusCounts,
@@ -281,13 +281,13 @@ export class AnalyticsService {
         studyYear: countBy(ans("study_year").map((v) => optionLabel("study_year", v))),
         environment: countBy(ans("environment").map((v) => optionLabel("environment", v))),
         county: countBy(ans("county").map((v) => (v == null ? null : String(v))), 10),
+        universityByYear: universityByYear(apps),
       },
       averages: {
         bacAverage: mean(ans("bac_average").map(numeric)),
         admissionGrade: mean(ans("admission_grade").map(numeric)),
         facultyAverage: mean(ans("faculty_average").map(numeric)),
       },
-      emails,
     }
   }
 

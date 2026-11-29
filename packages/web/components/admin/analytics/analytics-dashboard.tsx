@@ -18,13 +18,6 @@ const STATUS_LABELS: Record<ApplicationStatus, string> = {
 
 const pct = (part: number, whole: number) => (whole ? Math.round((part / whole) * 100) : 0)
 
-function formatHours(h: number | null): string {
-  if (h === null) return "-"
-  if (h < 1) return `${Math.round(h * 60)} min`
-  if (h < 48) return `${h.toFixed(1)} ore`
-  return `${(h / 24).toFixed(1)} zile`
-}
-
 function formatDateTime(iso: string): string {
   return new Date(iso).toLocaleString("ro-RO", {
     day: "2-digit",
@@ -58,21 +51,21 @@ export function AnalyticsDashboard() {
 
       {/* KPI-uri */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <SubmittedTodayStat daily={data.daily} />
         <Stat label="Conturi student" value={t.accounts} hint={`${t.notStarted} fără aplicație`} />
         <Stat label="Aplicații începute" value={t.started} hint={`${pct(t.started, t.accounts)}% din conturi`} />
         <Stat label="Aplicații trimise" value={t.submitted} hint={`${pct(t.submitted, t.started)}% din cele începute`} />
         <Stat label="Draft-uri" value={t.drafts} hint={`completare medie ${t.avgDraftCompletion}%`} />
-        <Stat label="≥ 80% dar netrimise" value={data.nearComplete.length} hint="vezi lista de mai jos" accent />
-        <Stat label="Timp median până la trimitere" value={formatHours(t.medianHoursToSubmit)} hint="de la începerea aplicației" />
+        <Stat
+          label="≥ 80% dar netrimise"
+          value={data.nearComplete.filter((c) => c.percent >= 80).length}
+          hint="vezi lista de mai jos"
+          accent
+        />
         <Stat
           label="Blocați de pragul de venit"
           value={t.incomeBlocked}
           hint="draft-uri care nu pot fi trimise"
-        />
-        <Stat
-          label="Emailuri trimise din panou"
-          value={data.emails ? data.emails.sent : "-"}
-          hint={data.emails ? `${data.emails.last7Days} în ultimele 7 zile` : "jurnalul de emailuri nu e activ"}
         />
       </div>
 
@@ -137,23 +130,28 @@ export function AnalyticsDashboard() {
       </div>
 
       <div>
-        <h2 className="font-serif text-xl font-medium">Profilul candidaților care au trimis</h2>
-        <p className="mt-1 text-sm text-muted-foreground">{t.submitted} aplicații trimise</p>
+        <h2 className="font-serif text-xl font-medium">Profilul candidaților</h2>
+        <p className="mt-1 text-sm text-muted-foreground">Toate cele {t.started} aplicații începute (trimise și draft-uri)</p>
         <div className="mt-4 grid gap-6 lg:grid-cols-2">
           <Card title="Universitate">
-            <BarList items={data.breakdowns.university} total={t.submitted} showPercent />
+            <BarList items={data.breakdowns.university} total={t.started} showPercent />
           </Card>
           <Card title="An de studiu">
-            <BarList items={data.breakdowns.studyYear} total={t.submitted} showPercent />
+            <BarList items={data.breakdowns.studyYear} total={t.started} showPercent />
           </Card>
+          <div className="lg:col-span-2">
+            <Card title="Universitate × an de studiu" subtitle="Cum se împart pe ani candidații de la fiecare universitate">
+              <UniversityYearList items={data.breakdowns.universityByYear} />
+            </Card>
+          </div>
           <Card title="Facultate (top 10)">
-            <BarList items={data.breakdowns.faculty} total={t.submitted} showPercent />
+            <BarList items={data.breakdowns.faculty} total={t.started} showPercent />
           </Card>
           <Card title="Județ (top 10)">
-            <BarList items={data.breakdowns.county} total={t.submitted} showPercent />
+            <BarList items={data.breakdowns.county} total={t.started} showPercent />
           </Card>
           <Card title="Mediu">
-            <BarList items={data.breakdowns.environment} total={t.submitted} showPercent />
+            <BarList items={data.breakdowns.environment} total={t.started} showPercent />
           </Card>
         </div>
       </div>
@@ -162,6 +160,62 @@ export function AnalyticsDashboard() {
 }
 
 // ── Piese ────────────────────────────────────────────────────────────────────
+
+// „Trimise azi" din seria zilnică (ultima zi = azi, ora României), comparat cu ieri.
+function SubmittedTodayStat({ daily }: { daily: AnalyticsOverview["daily"] }) {
+  const today = daily.at(-1)?.submitted ?? 0
+  const yesterday = daily.at(-2)?.submitted ?? 0
+  const diff = today - yesterday
+  const hint = diff === 0 ? "la fel ca ieri" : `${diff > 0 ? "+" : "−"}${Math.abs(diff)} față de ieri (${yesterday})`
+  return <Stat label="Trimise azi" value={today} hint={hint} />
+}
+
+// Nuanțe ale culorii primare pentru anii de studiu (anul 1 = cel mai închis).
+const YEAR_SHADES = ["bg-primary", "bg-primary/70", "bg-primary/45", "bg-primary/25", "bg-muted-foreground/30"]
+
+function UniversityYearList({ items }: { items: (CountItem & { years: CountItem[] })[] }) {
+  if (!items.length) return <p className="text-sm text-muted-foreground">Nu există date încă.</p>
+  // Legenda: toți anii care apar, în ordine (Anul 1, 2, …; „Necompletat” la final).
+  const yearLabels = [...new Set(items.flatMap((u) => u.years.map((y) => y.label)))].sort((a, b) =>
+    a === "Necompletat" ? 1 : b === "Necompletat" ? -1 : a.localeCompare(b, "ro", { numeric: true })
+  )
+  const shade = (label: string) => YEAR_SHADES[Math.min(yearLabels.indexOf(label), YEAR_SHADES.length - 1)]
+
+  return (
+    <div>
+      <div className="mb-4 flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted-foreground">
+        {yearLabels.map((y) => (
+          <span key={y} className="inline-flex items-center gap-1.5">
+            <span className={cn("size-2.5 rounded-sm", shade(y))} /> {y}
+          </span>
+        ))}
+      </div>
+      <ul className="space-y-4">
+        {items.map((u) => (
+          <li key={u.label}>
+            <div className="flex items-baseline justify-between gap-3 text-sm">
+              <span className="min-w-0 truncate text-foreground">{u.label}</span>
+              <span className="shrink-0 tabular-nums text-muted-foreground">{u.count}</span>
+            </div>
+            <div className="mt-1 flex h-2.5 gap-px overflow-hidden rounded-full bg-secondary">
+              {u.years.map((y) => (
+                <div
+                  key={y.label}
+                  title={`${u.label} · ${y.label}: ${y.count} (${pct(y.count, u.count)}%)`}
+                  className={cn("h-full", shade(y.label))}
+                  style={{ width: `${(y.count / u.count) * 100}%` }}
+                />
+              ))}
+            </div>
+            <p className="mt-1 text-xs text-muted-foreground">
+              {u.years.map((y) => `${y.label}: ${y.count}`).join(" · ")}
+            </p>
+          </li>
+        ))}
+      </ul>
+    </div>
+  )
+}
 
 function Card({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return (
@@ -364,11 +418,13 @@ function DailySection({ daily }: { daily: AnalyticsOverview["daily"] }) {
 
 // ── Lista principală: aproape gata, dar netrimise ────────────────────────────
 
+// Praguri pentru lista „Aproape gata" (serverul trimite draft-urile de la 60% în sus).
+const NEAR_THRESHOLDS = [60, 70, 80] as const
+
 function NearCompleteSection({ items }: { items: NearCompleteCandidate[] }) {
-  const [onlyFull, setOnlyFull] = useState(false)
+  const [threshold, setThreshold] = useState<number>(80)
   const [open, setOpen] = useState<Set<string>>(new Set())
-  const shown = useMemo(() => (onlyFull ? items.filter((i) => i.percent === 100) : items), [items, onlyFull])
-  const fullCount = items.filter((i) => i.percent === 100).length
+  const shown = useMemo(() => items.filter((i) => i.percent >= threshold), [items, threshold])
 
   function toggle(id: string) {
     setOpen((s) => {
@@ -385,23 +441,23 @@ function NearCompleteSection({ items }: { items: NearCompleteCandidate[] }) {
         <div>
           <h2 className="font-serif text-lg font-medium">Aproape gata, dar netrimise</h2>
           <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            Draft-uri completate în proporție de cel puțin 80%, cu ce le mai lipsește. La cei de la 100% apare și
-            motivul pentru care nu au putut trimite (consimțământ nebifat, valoare invalidă, venit peste prag).
+            Draft-uri completate în proporție de cel puțin {threshold}%, cu ce le mai lipsește. La cei de la 100%
+            apare și motivul pentru care nu au putut trimite (consimțământ nebifat, valoare invalidă, venit peste prag).
           </p>
         </div>
         <div className="flex gap-1 rounded-xl bg-secondary p-1 text-sm">
-          <button
-            onClick={() => setOnlyFull(false)}
-            className={cn("rounded-lg px-3 py-1.5 font-medium", !onlyFull ? "bg-card shadow-sm" : "text-muted-foreground")}
-          >
-            ≥ 80% ({items.length})
-          </button>
-          <button
-            onClick={() => setOnlyFull(true)}
-            className={cn("rounded-lg px-3 py-1.5 font-medium", onlyFull ? "bg-card shadow-sm" : "text-muted-foreground")}
-          >
-            100% ({fullCount})
-          </button>
+          {NEAR_THRESHOLDS.map((t) => (
+            <button
+              key={t}
+              onClick={() => setThreshold(t)}
+              className={cn(
+                "rounded-lg px-3 py-1.5 font-medium",
+                threshold === t ? "bg-card shadow-sm" : "text-muted-foreground"
+              )}
+            >
+              ≥ {t}% ({items.filter((i) => i.percent >= t).length})
+            </button>
+          ))}
         </div>
       </div>
 
@@ -491,7 +547,7 @@ function NearCompleteSection({ items }: { items: NearCompleteCandidate[] }) {
         </ul>
       )}
 
-      {items.length ? (
+      {shown.length ? (
         <p className="border-t border-border px-6 py-3 text-sm text-muted-foreground">
           Le poți trimite un reminder din{" "}
           <Link href="/admin/utilizatori" className="font-medium text-primary underline-offset-2 hover:underline">

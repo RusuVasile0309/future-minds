@@ -47,8 +47,6 @@ export interface AnalyticsOverview {
     /** Aplicații trimise (orice status ≠ draft). */
     submitted: number
     avgDraftCompletion: number
-    /** Mediana (ore) între începerea și trimiterea aplicației. */
-    medianHoursToSubmit: number | null
     /** Draft-uri care nu pot fi trimise din cauza venitului peste prag. */
     incomeBlocked: number
   }
@@ -69,16 +67,17 @@ export interface AnalyticsOverview {
   submitHours: number[]
   /** Draft-uri inactive (după ultima modificare). */
   staleDrafts: { days: number; count: number }[]
-  /** Profilul aplicațiilor trimise. */
+  /** Profilul tuturor aplicațiilor începute (draft-uri incluse). */
   breakdowns: {
     university: CountItem[]
     faculty: CountItem[]
     studyYear: CountItem[]
     environment: CountItem[]
     county: CountItem[]
+    /** Fiecare universitate, cu împărțirea pe ani de studiu (în ordinea anilor). */
+    universityByYear: (CountItem & { years: CountItem[] })[]
   }
   averages: { bacAverage: number | null; admissionGrade: number | null; facultyAverage: number | null }
-  emails: { sent: number; last7Days: number } | null
 }
 
 // ── Utilizatori + aplicație (panoul de utilizatori / email bulk) ──────────────
