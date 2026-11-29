@@ -28,7 +28,7 @@ export function StickyHeader({ children }: { children: React.ReactNode }) {
       <div
         className={cn(
           "container flex items-center justify-between transition-[height] duration-300",
-          scrolled ? "h-[73px]" : "h-[83px]"
+          scrolled ? "h-14 lg:h-[73px]" : "h-16 lg:h-[83px]"
         )}
       >
         {children}
