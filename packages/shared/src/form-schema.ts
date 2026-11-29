@@ -648,8 +648,9 @@ const CNP_CONTROL_KEY = [2, 7, 9, 1, 4, 6, 3, 5, 8, 2, 7, 9]
 // Secolul nașterii după prima cifră (sex/secol). 7/8/9 (rezidenți/străini) sunt
 // ambigue ca secol, deci rămân nedeterminate.
 const CNP_CENTURY: Record<string, number> = { "1": 1900, "2": 1900, "3": 1800, "4": 1800, "5": 2000, "6": 2000 }
-// Coduri de județ valide: 01–46 (județe + sectoarele Bucureștiului) plus 51 și 52.
-const CNP_COUNTIES = new Set<number>([...Array.from({ length: 46 }, (_, i) => i + 1), 51, 52])
+// Codul de județ (cifrele 8–9) NU se mai validează pe o listă fixă: pe lângă 01–52
+// există în practică și alte coduri (ex. 70, 80+), iar respingerea lor bloca CNP-uri
+// reale. Cifra de control + data nașterii prind deja greșelile de tastare.
 
 const pad2 = (n: number) => String(n).padStart(2, "0")
 
@@ -673,7 +674,6 @@ export function parseCnp(cnp: string): CnpInfo | null {
   const year2 = d[1] * 10 + d[2]
   const month = d[3] * 10 + d[4]
   const day = d[5] * 10 + d[6]
-  const county = d[7] * 10 + d[8]
 
   const century = CNP_CENTURY[String(d[0])] ?? null
   // Verifică și că data e una reală (ex.: respinge 31 februarie, 00, luna 13).
@@ -683,7 +683,7 @@ export function parseCnp(cnp: string): CnpInfo | null {
     month >= 1 && month <= 12 && day >= 1 &&
     asDate.getFullYear() === refYear && asDate.getMonth() === month - 1 && asDate.getDate() === day
 
-  const valid = checksumOk && dateOk && CNP_COUNTIES.has(county)
+  const valid = checksumOk && dateOk
   const birthDate = valid && century ? `${century + year2}-${pad2(month)}-${pad2(day)}` : null
   return { valid, year2, month, day, birthDate }
 }
