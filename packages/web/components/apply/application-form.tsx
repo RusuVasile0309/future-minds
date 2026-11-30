@@ -309,6 +309,7 @@ export function ApplicationForm() {
 
             {section!.id === "consent" ? (
               <ConsentChecklist
+                appId={application?.id ?? ""}
                 fields={section!.fields.filter((f) => isFieldVisible(f, answers))}
                 answers={answers}
                 onChange={update}

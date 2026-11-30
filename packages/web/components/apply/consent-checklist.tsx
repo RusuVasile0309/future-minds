@@ -18,17 +18,19 @@ const DOC_FOR_FIELD: Record<string, LegalDocId> = {
  * abia când utilizatorul a derulat modalul până la final.
  */
 export function ConsentChecklist({
+  appId,
   fields,
   answers,
   onChange,
   errorFor,
 }: {
+  appId: string
   fields: FormField[]
   answers: Record<string, AnswerValue>
   onChange: (key: string, value: AnswerValue) => void
   errorFor: (field: FormField) => string | null
 }) {
-  const { read } = useLegalDocsRead()
+  const { read } = useLegalDocsRead(appId)
   const [openDoc, setOpenDoc] = useState<LegalDocId | null>(null)
 
   return (
@@ -108,7 +110,7 @@ export function ConsentChecklist({
         })}
       </div>
 
-      <LegalDocModal docId={openDoc} onClose={() => setOpenDoc(null)} />
+      <LegalDocModal appId={appId} docId={openDoc} onClose={() => setOpenDoc(null)} />
     </div>
   )
 }

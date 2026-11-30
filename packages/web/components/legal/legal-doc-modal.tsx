@@ -16,7 +16,15 @@ const BOTTOM_TOLERANCE = 24
  * capăt (sau documentul încape integral pe ecran), documentul se marchează ca
  * parcurs, iar căsuța corespunzătoare din formular se deblochează.
  */
-export function LegalDocModal({ docId, onClose }: { docId: LegalDocId | null; onClose: () => void }) {
+export function LegalDocModal({
+  appId,
+  docId,
+  onClose,
+}: {
+  appId: string
+  docId: LegalDocId | null
+  onClose: () => void
+}) {
   const doc = LEGAL_DOCS.find((d) => d.id === docId)
   const scrollRef = useRef<HTMLDivElement>(null)
   const [reachedEnd, setReachedEnd] = useState(false)
@@ -26,9 +34,9 @@ export function LegalDocModal({ docId, onClose }: { docId: LegalDocId | null; on
     if (!el || !docId) return
     if (el.scrollTop + el.clientHeight >= el.scrollHeight - BOTTOM_TOLERANCE) {
       setReachedEnd(true)
-      markLegalDocRead(docId)
+      markLegalDocRead(appId, docId)
     }
-  }, [docId])
+  }, [appId, docId])
 
   // La fiecare deschidere pornim de la zero; verificăm și imediat (document scurt / ecran mare).
   useEffect(() => {
