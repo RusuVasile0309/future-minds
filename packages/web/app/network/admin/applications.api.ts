@@ -21,5 +21,8 @@ export const adminApplicationsApi = {
   fileUrl: (id: string, fileId: string) =>
     apiRequest<{ url: string }>(`/api/admin/applications/${id}/files/${fileId}`),
 
+  exportPdf: (id: string) =>
+    apiRequest<{ url: string; fileName: string }>(`/api/admin/applications/${id}/export`, { method: "POST" }),
+
   remove: (id: string) => apiRequest(`/api/admin/applications/${id}`, { method: "DELETE" }),
 }

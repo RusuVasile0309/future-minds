@@ -1,0 +1,51 @@
+import { sql } from "../../database/db"
+import { getObject, getSignedUrl, putObject } from "../../lib/storage"
+import { ApplicationsService, ApplicationError, deriveFullName } from "../applications/applications.service"
+import { buildApplicationPdf, type AnnexInput } from "./application-pdf"
+
+// Exportul PDF se scrie în R2 (nu se trimite direct în răspuns): poate avea zeci
+// de MB cu tot cu poze, peste limita de răspuns a funcțiilor serverless. Cheia e
+// fixă per aplicație, deci un export nou îl suprascrie pe cel vechi și se șterge
+// odată cu aplicația.
+export const exportKeyOf = (applicationId: string) => `exports/${applicationId}.pdf`
+
+// Câte fișiere descărcăm din R2 în paralel.
+const DOWNLOAD_CONCURRENCY = 4
+
+export class ExportService {
+  /** Generează PDF-ul unei aplicații trimise și întoarce un link de descărcare (valabil 5 min). */
+  static async applicationPdf(id: string): Promise<{ url: string; fileName: string }> {
+    const detail = await ApplicationsService.getDetail(id)
+    if (!detail) throw new ApplicationError("Aplicația nu există", 404)
+    if (detail.status === "draft") throw new ApplicationError("Doar aplicațiile trimise se pot exporta", 400)
+
+    const rows = await sql`SELECT id, storage_key FROM application_files WHERE application_id = ${id}`
+    const keyById = new Map(rows.map((r) => [r.id as string, r.storage_key as string]))
+
+    const annexes: AnnexInput[] = new Array(detail.files.length)
+    let next = 0
+    const worker = async () => {
+      while (next < detail.files.length) {
+        const i = next++
+        const file = detail.files[i]
+        const key = keyById.get(file.id)
+        // Un fișier care nu se poate citi devine o pagină explicativă, nu blochează exportul.
+        const bytes = key ? await getObject(key).catch(() => null) : null
+        annexes[i] = { file, bytes }
+      }
+    }
+    await Promise.all(Array.from({ length: DOWNLOAD_CONCURRENCY }, worker))
+
+    const fullName = deriveFullName(detail.answers, {
+      u_last: detail.applicant.lastName,
+      u_first: detail.applicant.firstName,
+      email: detail.applicant.email,
+    })
+    const pdf = await buildApplicationPdf(detail, fullName, annexes)
+
+    const key = exportKeyOf(id)
+    const fileName = `${id}.pdf`
+    await putObject(key, pdf, "application/pdf")
+    return { url: await getSignedUrl(key, 300, fileName), fileName }
+  }
+}

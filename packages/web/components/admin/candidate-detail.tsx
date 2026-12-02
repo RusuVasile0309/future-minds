@@ -3,7 +3,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { ArrowLeft, Check, Download, Loader2, Mail, Phone, Trash2 } from "lucide-react"
+import { ArrowLeft, Check, Download, FileDown, Loader2, Mail, Phone, Trash2 } from "lucide-react"
 import {
   useCandidate,
   useUpdateCandidateStatus,
@@ -109,6 +109,7 @@ export function CandidateDetail({
           <div className="text-right">
             <StatusBadge status={data.status} />
             <p className="mt-2 text-xs text-muted-foreground">Trimisă: {formatDate(data.submittedAt)}</p>
+            {data.status !== "draft" ? <ExportPdfButton applicationId={data.id} /> : null}
           </div>
         </div>
 
@@ -386,6 +387,36 @@ function ScoreSaveBar({
         </span>
       ) : null}
       {err ? <span className="text-sm text-destructive">{err}</span> : null}
+    </div>
+  )
+}
+
+// Generează pe server un PDF cu toate răspunsurile + documentele (ca anexe) și îl descarcă.
+function ExportPdfButton({ applicationId }: { applicationId: string }) {
+  const [loading, setLoading] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  async function exportPdf() {
+    setError(null)
+    setLoading(true)
+    const res = await adminApplicationsApi.exportPdf(applicationId)
+    setLoading(false)
+    // Linkul semnat are Content-Disposition: attachment → descarcă fără a părăsi pagina.
+    if (res.success && res.data?.url) window.location.href = res.data.url
+    else setError(res.success ? "Exportul a eșuat." : res.error)
+  }
+
+  return (
+    <div className="mt-3">
+      <button
+        onClick={exportPdf}
+        disabled={loading}
+        className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:border-brand-light disabled:cursor-not-allowed disabled:opacity-50"
+      >
+        {loading ? <Loader2 className="size-4 animate-spin" /> : <FileDown className="size-4" />}
+        {loading ? "Se generează PDF-ul…" : "Exportă PDF"}
+      </button>
+      {error ? <p className="mt-1.5 max-w-xs text-xs text-destructive">{error}</p> : null}
     </div>
   )
 }

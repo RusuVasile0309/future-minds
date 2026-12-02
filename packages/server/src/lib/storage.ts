@@ -95,10 +95,43 @@ export async function uploadDocument(
   return key
 }
 
-// URL GET semnat, valabil temporar — pentru descărcarea unui document privat.
-export async function getSignedUrl(storageKey: string, expiresInSeconds = 300): Promise<string> {
+// Scrie bytes sub o cheie fixă (suprascrie). Pentru fișiere generate de noi
+// (ex. exportul PDF), nu pentru upload-urile candidaților.
+export async function putObject(storageKey: string, data: Uint8Array, contentType: string): Promise<void> {
   const cfg = getConfig()
-  const endpoint = `${cfg.baseUrl}/${cfg.bucket}/${storageKey}?X-Amz-Expires=${expiresInSeconds}`
+  const endpoint = `${cfg.baseUrl}/${cfg.bucket}/${storageKey}`
+  const res = await client(cfg).fetch(endpoint, {
+    method: "PUT",
+    body: new Uint8Array(data), // copie pe un ArrayBuffer simplu (cerut de tipul BodyInit)
+    headers: { "Content-Type": contentType, "Content-Length": String(data.byteLength) },
+  })
+  if (!res.ok) {
+    const detail = await res.text().catch(() => "")
+    throw new StorageError(`Scrierea în R2 a eșuat (${res.status})${detail ? `: ${detail.slice(0, 200)}` : ""}`, 502)
+  }
+}
+
+// Citește un obiect privat (ex. documentele candidatului, pentru exportul PDF).
+export async function getObject(storageKey: string): Promise<Uint8Array> {
+  const cfg = getConfig()
+  const endpoint = `${cfg.baseUrl}/${cfg.bucket}/${storageKey}`
+  const res = await client(cfg).fetch(endpoint, { method: "GET" })
+  if (!res.ok) throw new StorageError(`Citirea din R2 a eșuat (${res.status})`, 502)
+  return new Uint8Array(await res.arrayBuffer())
+}
+
+// URL GET semnat, valabil temporar — pentru descărcarea unui document privat.
+// Cu `downloadName`, browserul îl descarcă sub acel nume în loc să-l deschidă.
+export async function getSignedUrl(
+  storageKey: string,
+  expiresInSeconds = 300,
+  downloadName?: string
+): Promise<string> {
+  const cfg = getConfig()
+  const disposition = downloadName
+    ? `&response-content-disposition=${encodeURIComponent(`attachment; filename="${downloadName}"`)}`
+    : ""
+  const endpoint = `${cfg.baseUrl}/${cfg.bucket}/${storageKey}?X-Amz-Expires=${expiresInSeconds}${disposition}`
   const signed = await client(cfg).sign(new Request(endpoint, { method: "GET" }), {
     aws: { signQuery: true },
   })

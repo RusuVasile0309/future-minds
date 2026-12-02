@@ -75,6 +75,8 @@ export class FilesService {
       SELECT f.storage_key FROM application_files f
       JOIN applications a ON a.id = f.application_id
       WHERE a.user_id = ${userId}
+      UNION ALL
+      SELECT 'exports/' || a.id || '.pdf' FROM applications a WHERE a.user_id = ${userId}
     `
     for (const row of rows) {
       try {
@@ -91,6 +93,8 @@ export class FilesService {
     const rows = await sql`
       SELECT storage_key FROM application_files WHERE application_id = ${applicationId}
     `
+    // + exportul PDF generat din portalul admin (vezi ExportService), dacă există.
+    rows.push({ storage_key: `exports/${applicationId}.pdf` })
     for (const row of rows) {
       try {
         await deleteObject(row.storage_key as string)
