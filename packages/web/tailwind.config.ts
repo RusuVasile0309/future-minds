@@ -18,6 +18,13 @@ const config = {
       },
     },
     extend: {
+      screens: {
+        // Desktop/tabletă cu ecran jos (laptopuri): landing-ul se compactează ca
+        // banda cu parteneri să încapă în primul ecran. Vine după `lg` în CSS.
+        short: { raw: "(min-width: 768px) and (max-height: 820px)" },
+        // …și mai jos (ex. 1366×650, 1280×600 vizibil): compactare suplimentară.
+        shorter: { raw: "(min-width: 768px) and (max-height: 720px)" },
+      },
       fontFamily: {
         // Text & UI — Inter
         sans: ["var(--font-sans)", "ui-sans-serif", "system-ui", "sans-serif"],

@@ -30,16 +30,20 @@ export default function HomePage() {
       <SiteHeader />
 
       <main className="flex-1">
+        {/* Hero + parteneri ocupă exact primul ecran (sub header) pe md+: hero-ul
+            umple spațiul, iar banda cu parteneri stă la bază, complet vizibilă.
+            Înălțimea header-ului nederulat: 65px (md), 84px (lg). */}
+        <div className="flex flex-col md:min-h-[calc(100svh-65px)] lg:min-h-[calc(100svh-84px)]">
         {/* ── Hero ─────────────────────────────────────────── */}
-        <section className="relative overflow-hidden">
+        <section className="relative flex flex-1 items-center overflow-hidden">
           <div
             aria-hidden
             className="pointer-events-none absolute -right-24 -top-24 h-[420px] w-[420px] animate-float rounded-full bg-brand-light/25 blur-3xl"
           />
-          <div className="container relative grid items-center gap-12 py-20 md:grid-cols-2 md:py-28">
+          <div className="container relative grid items-center gap-12 py-20 md:grid-cols-2 md:py-8 lg:py-16 short:gap-10 short:py-8 shorter:py-4">
             <div>
               <h1
-                className="display-title mt-6 animate-fade-rise text-4xl leading-[1.05] sm:text-5xl lg:text-6xl"
+                className="display-title mt-6 animate-fade-rise text-4xl leading-[1.05] sm:text-5xl md:text-[2.6rem] lg:text-6xl short:mt-0 short:text-5xl shorter:text-4xl"
                 style={{ animationDelay: "80ms" }}
               >
                 Ai capacitatea.
@@ -51,7 +55,7 @@ export default function HomePage() {
                 .
               </h1>
               <p
-                className="mt-6 max-w-lg animate-fade-rise text-lg text-muted-foreground"
+                className="mt-6 max-w-lg animate-fade-rise text-lg text-muted-foreground short:mt-4 short:text-base shorter:mt-3"
                 style={{ animationDelay: "160ms" }}
               >
                 FutureMinds acoperă integral studiile universitare (taxe,
@@ -61,7 +65,7 @@ export default function HomePage() {
                 anii de studiu, ciclul de licență.
               </p>
               <div
-                className="mt-9 flex flex-col gap-3 animate-fade-rise sm:flex-row sm:flex-wrap sm:items-center"
+                className="mt-9 flex flex-col gap-3 animate-fade-rise sm:flex-row sm:flex-wrap sm:items-center short:mt-6 shorter:mt-5"
                 style={{ animationDelay: "240ms" }}
               >
                 <ApplyCta size="lg" />
@@ -72,7 +76,7 @@ export default function HomePage() {
                   <Link href="/bursa">Ce oferă bursa →</Link>
                 </Button>
               </div>
-              <ApplyWindow className="mt-5 animate-fade-rise" />
+              <ApplyWindow className="mt-5 animate-fade-rise short:mt-4 shorter:mt-3" />
             </div>
 
             {/* Card ilustrativ — ce acoperă bursa */}
@@ -80,11 +84,11 @@ export default function HomePage() {
               className="relative animate-fade-rise"
               style={{ animationDelay: "320ms" }}
             >
-              <div className="rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8">
+              <div className="rounded-2xl border border-border bg-card p-6 shadow-sm sm:p-8 short:p-6">
                 <h2 className="font-mono text-[11px] uppercase tracking-[0.16em] text-muted-foreground">
                   Ce acoperă bursa
                 </h2>
-                <ul className="mt-5 space-y-4">
+                <ul className="mt-5 space-y-4 short:mt-4 short:space-y-3">
                   <CoverItem
                     icon={<GraduationCap className="size-5" />}
                     title="Taxe de studii"
@@ -119,7 +123,7 @@ export default function HomePage() {
         <section className="border-y border-border bg-white">
           {/* Mobil: rând 1: Nova + Rotaract, rând 2: UTCN centrat.
               Desktop (md+): un singur rând, ordine Nova · Rotaract · UTCN via `md:order-*`. */}
-          <Reveal className="container grid grid-cols-2 place-items-center gap-x-6 gap-y-8 pb-6 pt-[39px] md:flex md:flex-wrap md:items-center md:justify-center md:gap-x-16 md:pb-7 md:pt-[43px]">
+          <Reveal className="container grid grid-cols-2 place-items-center gap-x-6 gap-y-8 pb-6 pt-[39px] md:flex md:flex-wrap md:items-center md:justify-center md:gap-x-6 md:pb-7 md:pt-[43px] lg:gap-x-16 short:pb-5 short:pt-[30px] shorter:pb-4 shorter:pt-[24px]">
             <a
               href="https://vreaulanova.ro/"
               target="_blank"
@@ -132,7 +136,7 @@ export default function HomePage() {
                 alt="Nova Power&Gas"
                 width={400}
                 height={220}
-                className="h-full w-full object-contain md:h-[84px] md:w-auto"
+                className="h-full w-full object-contain md:h-[84px] md:w-auto short:h-[66px] shorter:h-[56px]"
               />
             </a>
             <a
@@ -140,14 +144,14 @@ export default function HomePage() {
               target="_blank"
               rel="noopener noreferrer"
               aria-label="Rotaract Cluj-Napoca SAMVS"
-              className="flex h-16 w-full items-center justify-center opacity-90 transition-opacity hover:opacity-100 md:order-2 md:block md:h-auto md:w-auto md:-translate-y-[15px]"
+              className="flex h-16 w-full items-center justify-center opacity-90 transition-opacity hover:opacity-100 md:order-2 md:block md:h-auto md:w-auto md:-translate-y-[15px] short:-translate-y-[12px] shorter:-translate-y-[10px]"
             >
               <Image
                 src="/rac-logo.png"
                 alt="Rotaract Cluj-Napoca SAMVS"
                 width={1332}
                 height={388}
-                className="h-full w-full object-contain md:h-[96px] md:w-auto"
+                className="h-full w-full object-contain md:h-[96px] md:w-auto short:h-[75px] shorter:h-[64px]"
               />
             </a>
             <a
@@ -162,11 +166,12 @@ export default function HomePage() {
                 alt="Universitatea Tehnică din Cluj-Napoca"
                 width={649}
                 height={424}
-                className="h-full w-full object-contain md:h-[96px] md:w-auto"
+                className="h-full w-full object-contain md:h-[96px] md:w-auto short:h-[75px] shorter:h-[64px]"
               />
             </a>
           </Reveal>
         </section>
+        </div>
 
         {/* ── Despre: cine suntem (rezumat /despre) ─────────── */}
         <section className="border-t border-border">
