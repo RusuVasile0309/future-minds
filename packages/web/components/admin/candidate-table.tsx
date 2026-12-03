@@ -2,8 +2,9 @@
 
 import { useMemo, useState } from "react"
 import Link from "next/link"
-import { ArrowRight, ChevronDown, ChevronsUpDown, ChevronUp, Paperclip, Search } from "lucide-react"
+import { ArrowRight, ChevronDown, ChevronsUpDown, ChevronUp, FileDown, Loader2, Paperclip, Search, X } from "lucide-react"
 import { useCandidates, useRankingResults } from "@/app/network/admin"
+import { adminApplicationsApi } from "@/app/network/admin/applications.api"
 import { StatusBadge } from "@/components/apply/status-badge"
 import { Input } from "@/components/ui/input"
 import { Pagination, usePagination } from "@/components/admin/pagination"
@@ -43,6 +44,10 @@ export function CandidateTable() {
   const [periodHours, setPeriodHours] = useState(0)
   const [periodField, setPeriodField] = useState<PeriodField>("submittedAt")
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: "submittedAt", dir: "desc" })
+  // Modul „export PDF în bulk": checkbox-urile apar doar cât e activ.
+  const [bulkMode, setBulkMode] = useState(false)
+  const [selected, setSelected] = useState<Set<string>>(new Set())
+  const bulk = useBulkPdfExport()
 
   // Map applicationId → scor calculat.
   const scoreById = useMemo(() => {
@@ -103,6 +108,37 @@ export function CandidateTable() {
     })
   }, [inPeriod, query, filter, sort, scoreById])
   const { pageItems, ...pagination } = usePagination(rows)
+
+  // Doar aplicațiile trimise se pot exporta (la fel ca butonul din pagina candidatului).
+  const exportable = useMemo(() => rows.filter((a) => a.status !== "draft"), [rows])
+  const allSelected = exportable.length > 0 && exportable.every((a) => selected.has(a.id))
+
+  function toggleOne(id: string) {
+    setSelected((s) => {
+      const next = new Set(s)
+      if (next.has(id)) next.delete(id)
+      else next.add(id)
+      return next
+    })
+  }
+
+  // „Toate" = toate aplicațiile exportabile din filtrul curent, pe toate paginile.
+  function toggleAll() {
+    setSelected((s) => {
+      const next = new Set(s)
+      for (const a of exportable) {
+        if (allSelected) next.delete(a.id)
+        else next.add(a.id)
+      }
+      return next
+    })
+  }
+
+  function exitBulk() {
+    setBulkMode(false)
+    setSelected(new Set())
+    bulk.reset()
+  }
 
   function toggleSort(key: SortKey) {
     setSort((s) =>
@@ -176,13 +212,46 @@ export function CandidateTable() {
           <option value="submittedAt">data trimiterii</option>
           <option value="createdAt">data începerii</option>
         </select>
+        {!bulkMode ? (
+          <button
+            type="button"
+            onClick={() => setBulkMode(true)}
+            className="ml-auto inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-background px-3 text-sm font-medium text-foreground transition-colors hover:border-brand-light"
+          >
+            <FileDown className="size-4" />
+            Export PDF bulk
+          </button>
+        ) : null}
       </div>
+
+      {bulkMode ? (
+        <BulkExportBar
+          count={selected.size}
+          state={bulk.state}
+          nameOf={(id) => data?.find((a) => a.id === id)?.fullName ?? id}
+          onExport={() => bulk.run([...selected])}
+          onCancel={exitBulk}
+        />
+      ) : null}
 
       <div className="mt-6 overflow-hidden rounded-2xl border border-border bg-card">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-border text-left text-xs uppercase tracking-wide text-muted-foreground">
+                {bulkMode ? (
+                  <th className="w-10 py-3 pl-5 pr-0">
+                    <input
+                      type="checkbox"
+                      checked={allSelected}
+                      onChange={toggleAll}
+                      disabled={exportable.length === 0 || bulk.state.running}
+                      aria-label="Selectează toți candidații din filtru"
+                      title="Toți candidații din filtrul curent (toate paginile)"
+                      className="size-4 cursor-pointer accent-primary disabled:cursor-not-allowed"
+                    />
+                  </th>
+                ) : null}
                 <SortHeader label="Candidat" sortKey="name" sort={sort} onSort={toggleSort} />
                 <SortHeader label="Status" sortKey="status" sort={sort} onSort={toggleSort} />
                 <SortHeader label="Începută" sortKey="createdAt" sort={sort} onSort={toggleSort} />
@@ -200,6 +269,19 @@ export function CandidateTable() {
                   className="group transition-colors hover:bg-secondary/40 motion-safe:animate-fade-rise"
                   style={{ animationDelay: `${Math.min(i, 12) * 30}ms` }}
                 >
+                  {bulkMode ? (
+                    <td className="w-10 py-4 pl-5 pr-0">
+                      <input
+                        type="checkbox"
+                        checked={selected.has(a.id)}
+                        onChange={() => toggleOne(a.id)}
+                        disabled={a.status === "draft" || bulk.state.running}
+                        aria-label={`Selectează ${a.fullName}`}
+                        title={a.status === "draft" ? "Ciornele nu se pot exporta" : undefined}
+                        className="size-4 cursor-pointer accent-primary disabled:cursor-not-allowed disabled:opacity-40"
+                      />
+                    </td>
+                  ) : null}
                   <td className="px-5 py-4">
                     <Link href={`/admin/candidati/${a.id}`} className="block">
                       <span className="font-medium text-foreground">{a.fullName}</span>
@@ -241,6 +323,130 @@ export function CandidateTable() {
         ) : null}
         <Pagination {...pagination} />
       </div>
+    </div>
+  )
+}
+
+interface BulkState {
+  running: boolean
+  done: number
+  total: number
+  /** Aplicațiile care n-au putut fi exportate, cu motivul. */
+  failed: { id: string; error: string }[]
+}
+
+// Câte PDF-uri se generează în paralel pe server (fiecare descarcă documentele din R2).
+const BULK_CONCURRENCY = 2
+
+// Generează PDF-urile pe rând prin același endpoint ca exportul individual și le
+// descarcă pe fiecare ca fișier separat (<id-aplicație>.pdf). Descărcarea se face
+// printr-un iframe ascuns: linkul semnat are Content-Disposition: attachment, iar
+// iframe-urile nu se anulează unul pe altul cum ar face navigarea paginii.
+function useBulkPdfExport() {
+  const [state, setState] = useState<BulkState>({ running: false, done: 0, total: 0, failed: [] })
+
+  async function run(ids: string[]) {
+    if (ids.length === 0) return
+    setState({ running: true, done: 0, total: ids.length, failed: [] })
+    let next = 0
+    const worker = async () => {
+      while (next < ids.length) {
+        const id = ids[next++]
+        const res = await adminApplicationsApi.exportPdf(id)
+        const url = res.success ? res.data?.url : undefined
+        if (url) downloadInIframe(url)
+        const failure = url ? null : { id, error: res.success ? "Exportul a eșuat." : res.error }
+        setState((s) => ({ ...s, done: s.done + 1, failed: failure ? [...s.failed, failure] : s.failed }))
+      }
+    }
+    await Promise.all(Array.from({ length: Math.min(BULK_CONCURRENCY, ids.length) }, worker))
+    setState((s) => ({ ...s, running: false }))
+  }
+
+  function reset() {
+    setState({ running: false, done: 0, total: 0, failed: [] })
+  }
+
+  return { state, run, reset }
+}
+
+function downloadInIframe(url: string) {
+  const frame = document.createElement("iframe")
+  frame.style.display = "none"
+  frame.src = url
+  document.body.appendChild(frame)
+  // Linkul semnat expiră oricum în 5 min; descărcarea a pornit demult.
+  setTimeout(() => frame.remove(), 60_000)
+}
+
+function BulkExportBar({
+  count,
+  state,
+  nameOf,
+  onExport,
+  onCancel,
+}: {
+  count: number
+  state: BulkState
+  nameOf: (id: string) => string
+  onExport: () => void
+  onCancel: () => void
+}) {
+  const finished = !state.running && state.total > 0
+  return (
+    <div className="mt-4 rounded-xl border border-border bg-secondary/40 px-4 py-3 text-sm">
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="font-medium text-foreground">
+          {count === 1 ? "1 candidat selectat" : `${count} candidați selectați`}
+        </span>
+        {state.running ? (
+          <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+            <Loader2 className="size-4 animate-spin" />
+            Se generează {state.done} / {state.total}…
+          </span>
+        ) : finished ? (
+          <span className="text-muted-foreground">
+            Gata: {state.total - state.failed.length} din {state.total} PDF-uri descărcate.
+          </span>
+        ) : (
+          <span className="text-muted-foreground">Ciornele nu se pot exporta.</span>
+        )}
+        <div className="ml-auto flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onExport}
+            disabled={count === 0 || state.running}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-deep px-3 font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-primary dark:text-brand-deep"
+          >
+            <FileDown className="size-4" />
+            Exportă {count > 0 ? count : ""} PDF
+          </button>
+          <button
+            type="button"
+            onClick={onCancel}
+            disabled={state.running}
+            className="inline-flex h-9 items-center gap-1 rounded-lg px-2 text-muted-foreground transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <X className="size-4" />
+            Închide
+          </button>
+        </div>
+      </div>
+      {state.total > 1 && state.running ? (
+        <p className="mt-2 text-xs text-muted-foreground">
+          Fiecare candidat se descarcă într-un fișier separat. Dacă browserul întreabă, permite descărcarea mai multor
+          fișiere.
+        </p>
+      ) : null}
+      {state.failed.length > 0 ? (
+        <ul className="mt-2 space-y-0.5 text-xs text-destructive">
+          {state.failed.map((f) => (
+            <li key={f.id}>
+              {nameOf(f.id)}: {f.error}
+            </li>
+          ))}
+        </ul>
+      ) : null}
     </div>
   )
 }
