@@ -10,7 +10,12 @@ import { NOTO_SANS_REGULAR, NOTO_SANS_BOLD } from "./fonts"
  * o pagină A4 (cu orientarea EXIF aplicată); paginile PDF-urilor se copiază
  * integral, la mărimea lor, extinse cu o bandă de antet „Anexa N". Un fișier care nu se poate include (corupt,
  * protejat cu parolă) devine o pagină care spune asta — exportul nu eșuează.
+ *
+ * Varianta „scurtă" are doar numele, domiciliul, facultatea, datele părinților,
+ * situațiile speciale și scrisorile (singurele anexe), fără notele comisiei.
  */
+
+export type PdfVariant = "full" | "short"
 
 export interface AnnexInput {
   file: ApplicationFile
@@ -200,12 +205,45 @@ function drawFitted(
   draw({ ...origin, width: sw, height: sh, rotate: degrees(ccw) })
 }
 
+// ── Conținut ─────────────────────────────────────────────────────────────────
+
+interface Block {
+  title: string
+  fields: FormField[]
+}
+
+function sectionFields(id: string): FormField[] {
+  return FORM_SCHEMA.find((s) => s.id === id)?.fields ?? []
+}
+
+// Blocurile de date din PDF: în varianta completă, toate secțiunile formularului.
+function blocksFor(variant: PdfVariant): Block[] {
+  if (variant === "full") return FORM_SCHEMA.map((s) => ({ title: s.title, fields: s.fields }))
+  const personal = sectionFields("personal")
+  const pick = (keys: string[]) => personal.filter((f) => keys.includes(f.key))
+  return [
+    { title: "Date personale", fields: pick(["last_name", "first_name"]) },
+    { title: "Domiciliu", fields: [...pick(["city"]), ...sectionFields("address")] },
+    { title: "Facultate", fields: sectionFields("faculty") },
+    { title: "Date despre părinți", fields: sectionFields("finance").filter((f) => /^(mother|father)_/.test(f.key)) },
+    { title: "Situații speciale", fields: sectionFields("special") },
+    { title: "Scrisori", fields: sectionFields("letters") },
+  ]
+}
+
+/** Câmpurile de tip fișier care intră ca anexe în varianta dată (`null` = toate). */
+export function annexFieldKeys(variant: PdfVariant): Set<string> | null {
+  if (variant === "full") return null
+  return new Set(blocksFor(variant).flatMap((b) => b.fields.filter((f) => f.type === "file").map((f) => f.key)))
+}
+
 // ── Generare ─────────────────────────────────────────────────────────────────
 
 export async function buildApplicationPdf(
   detail: ApplicationDetail,
   fullName: string,
-  annexes: AnnexInput[]
+  annexes: AnnexInput[],
+  variant: PdfVariant = "full"
 ): Promise<Uint8Array> {
   const doc = await PDFDocument.create()
   doc.registerFontkit(fontkit)
@@ -213,7 +251,8 @@ export async function buildApplicationPdf(
   const bold = await doc.embedFont(Buffer.from(NOTO_SANS_BOLD, "base64"), { subset: true })
   const clean = makeSanitizer(regular)
 
-  doc.setTitle(clean(`Cerere bursă FutureMinds — ${fullName}`))
+  const short = variant === "short"
+  doc.setTitle(clean(`Cerere bursă FutureMinds${short ? " (sumar)" : ""} — ${fullName}`))
   doc.setSubject(detail.id)
   doc.setProducer("FutureMinds")
   doc.setCreationDate(new Date())
@@ -237,7 +276,7 @@ export async function buildApplicationPdf(
   // Antet: bandă navy cu titlul și id-ul aplicației.
   page.drawRectangle({ x: 0, y: PAGE_H - 92, width: PAGE_W, height: 92, color: INK })
   page.drawRectangle({ x: 0, y: PAGE_H - 95, width: PAGE_W, height: 3, color: AMBER })
-  page.drawText("FutureMinds · Cerere de bursă", { x: MARGIN, y: PAGE_H - 40, size: 17, font: bold, color: WHITE })
+  page.drawText(short ? "FutureMinds · Cerere de bursă (sumar)" : "FutureMinds · Cerere de bursă", { x: MARGIN, y: PAGE_H - 40, size: 17, font: bold, color: WHITE })
   page.drawText(clean(`ID aplicație: ${detail.id}`), { x: MARGIN, y: PAGE_H - 64, size: 9.5, font: regular, color: MIST })
   y = PAGE_H - 95 - 30
 
@@ -292,12 +331,12 @@ export async function buildApplicationPdf(
     y -= 30
   }
 
-  for (const section of FORM_SCHEMA) {
-    const fields = section.fields
+  for (const block of blocksFor(variant)) {
+    const fields = block.fields
       .filter((f) => !f.derived && isFieldVisible(f, answers))
       .map((f) => fieldForAnswers(f, answers))
     if (fields.length === 0) continue
-    drawSectionTitle(section.title)
+    drawSectionTitle(block.title)
     for (const field of fields) {
       if (field.type === "file") {
         const files = detail.files.filter((f) => f.fieldKey === field.key)
@@ -319,7 +358,7 @@ export async function buildApplicationPdf(
     ["Implicare · proiecte (0–1)", detail.implicareProiecteScore],
     ["Implicare · voluntariat (0–1)", detail.implicareVoluntariatScore],
   ]
-  if (scores.some(([, v]) => v != null)) {
+  if (!short && scores.some(([, v]) => v != null)) {
     drawSectionTitle("Evaluare (completată de comisie)")
     for (const [label, v] of scores) drawRow(label, v == null ? "-" : String(v))
   }

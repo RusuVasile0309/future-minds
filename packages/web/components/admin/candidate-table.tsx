@@ -229,7 +229,7 @@ export function CandidateTable() {
           count={selected.size}
           state={bulk.state}
           nameOf={(id) => data?.find((a) => a.id === id)?.fullName ?? id}
-          onExport={() => bulk.run([...selected])}
+          onExport={(variant) => bulk.run([...selected], variant)}
           onCancel={exitBulk}
         />
       ) : null}
@@ -327,6 +327,8 @@ export function CandidateTable() {
   )
 }
 
+type PdfVariant = "full" | "short"
+
 interface BulkState {
   running: boolean
   done: number
@@ -339,20 +341,21 @@ interface BulkState {
 const BULK_CONCURRENCY = 2
 
 // Generează PDF-urile pe rând prin același endpoint ca exportul individual și le
-// descarcă pe fiecare ca fișier separat (<id-aplicație>.pdf). Descărcarea se face
+// descarcă pe fiecare ca fișier separat (<id-aplicație>.pdf, sau <id>-scurt.pdf
+// pentru varianta scurtă). Descărcarea se face
 // printr-un iframe ascuns: linkul semnat are Content-Disposition: attachment, iar
 // iframe-urile nu se anulează unul pe altul cum ar face navigarea paginii.
 function useBulkPdfExport() {
   const [state, setState] = useState<BulkState>({ running: false, done: 0, total: 0, failed: [] })
 
-  async function run(ids: string[]) {
+  async function run(ids: string[], variant: PdfVariant) {
     if (ids.length === 0) return
     setState({ running: true, done: 0, total: ids.length, failed: [] })
     let next = 0
     const worker = async () => {
       while (next < ids.length) {
         const id = ids[next++]
-        const res = await adminApplicationsApi.exportPdf(id)
+        const res = await adminApplicationsApi.exportPdf(id, variant)
         const url = res.success ? res.data?.url : undefined
         if (url) downloadInIframe(url)
         const failure = url ? null : { id, error: res.success ? "Exportul a eșuat." : res.error }
@@ -389,7 +392,7 @@ function BulkExportBar({
   count: number
   state: BulkState
   nameOf: (id: string) => string
-  onExport: () => void
+  onExport: (variant: PdfVariant) => void
   onCancel: () => void
 }) {
   const finished = !state.running && state.total > 0
@@ -414,12 +417,23 @@ function BulkExportBar({
         <div className="ml-auto flex items-center gap-2">
           <button
             type="button"
-            onClick={onExport}
+            onClick={() => onExport("short")}
             disabled={count === 0 || state.running}
+            title="Nume, domiciliu, facultate, părinți, situații speciale și scrisorile"
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-border bg-background px-3 font-medium text-foreground transition-colors hover:bg-secondary disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <FileDown className="size-4" />
+            PDF scurt {count > 0 ? `(${count})` : ""}
+          </button>
+          <button
+            type="button"
+            onClick={() => onExport("full")}
+            disabled={count === 0 || state.running}
+            title="Toate răspunsurile și toate documentele încărcate"
             className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-brand-deep px-3 font-medium text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50 dark:bg-primary dark:text-brand-deep"
           >
             <FileDown className="size-4" />
-            Exportă {count > 0 ? count : ""} PDF
+            PDF complet {count > 0 ? `(${count})` : ""}
           </button>
           <button
             type="button"
