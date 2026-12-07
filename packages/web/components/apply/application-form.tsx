@@ -222,14 +222,8 @@ export function ApplicationForm() {
 
   async function goNext() {
     if (step >= REVIEW_STEP) return
-    const section = sections[step]
-    // F1: dacă pasul e incomplet, nu avansăm — arătăm erorile și sărim la primul câmp invalid.
-    if (!isStepComplete(section, answers, files)) {
-      setShowErrors(true)
-      const key = firstInvalidKey(section, answers, files)
-      if (key) focusField(key)
-      return
-    }
+    // Navigarea între pași e liberă; obligativitatea se verifică doar la trimitere
+    // (handleSubmit + pasul de verificare marchează secțiunile incomplete).
     await persist()
     goToStep(Math.min(step + 1, REVIEW_STEP), 1)
   }
@@ -750,6 +744,13 @@ function ReviewStep({
       <p className="mt-1 text-muted-foreground">
         Verifică datele de mai jos. Poți modifica orice secțiune înainte de a trimite — după trimitere nu mai poți edita.
       </p>
+
+      {sections.some((s) => !isStepComplete(s, answers, files)) ? (
+        <p className="mt-4 flex items-start gap-2 rounded-lg border border-destructive/40 bg-destructive/5 px-4 py-3 text-sm text-destructive">
+          <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+          Unele secțiuni au câmpuri obligatorii necompletate. Completează-le (butonul „Modifică”) ca să poți trimite aplicația.
+        </p>
+      ) : null}
 
       <div className="mt-8 space-y-4">
         {sections.map((section, idx) => {
