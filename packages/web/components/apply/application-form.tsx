@@ -29,6 +29,8 @@ import type { AnswerValue, ApplicationFile, ApplicationStatus, FormField, FormSe
 const sections = getFormSchema()
 // Pasul suplimentar de la final: „Verifică și trimite" (index = sections.length).
 const REVIEW_STEP = sections.length
+// Pasul cu consimțămintele — singurul care trebuie completat înainte de a merge mai departe.
+const CONSENT_STEP = sections.findIndex((s) => s.id === "consent")
 const TOTAL_STEPS = sections.length + 1
 
 // Reținem pasul curent (și dacă a ajuns la verificare) în localStorage, per aplicație,
@@ -113,7 +115,15 @@ export function ApplicationForm() {
         const saved = loadProgress(application.id)
         if (saved) {
           if (saved.reachedReview) setReachedReview(true)
-          const target = Math.min(Math.max(saved.step, 0), REVIEW_STEP)
+          let target = Math.min(Math.max(saved.step, 0), REVIEW_STEP)
+          // Fără consimțăminte, nu restaurăm un pas de după ele.
+          if (
+            CONSENT_STEP !== -1 &&
+            target > CONSENT_STEP &&
+            !isStepComplete(sections[CONSENT_STEP], init, application.files ?? [])
+          ) {
+            target = CONSENT_STEP
+          }
           if (target !== 0) {
             skipScrollOnce.current = true // nu derula pagina la restaurare
             setStep(target)
@@ -220,10 +230,32 @@ export function ApplicationForm() {
     setStep(target)
   }
 
+  // Excepție de la navigarea liberă: fără consimțăminte (GDPR + declarație) nu se
+  // poate trece de pasul lor. Întoarce true (și arată erorile acolo) dacă blochează.
+  function consentBlocks(target: number): boolean {
+    if (CONSENT_STEP === -1 || target <= CONSENT_STEP) return false
+    if (isStepComplete(sections[CONSENT_STEP], answers, files)) return false
+    setShowErrors(true)
+    if (step === CONSENT_STEP) {
+      const key = firstInvalidKey(sections[CONSENT_STEP], answers, files)
+      if (key) focusField(key)
+    } else {
+      focusInvalidOnLand.current = true
+      goToStepKeepErrors(CONSENT_STEP)
+    }
+    return true
+  }
+
+  function goToStepKeepErrors(target: number) {
+    setDirection(target > step ? 1 : -1)
+    setStep(target)
+  }
+
   async function goNext() {
     if (step >= REVIEW_STEP) return
-    // Navigarea între pași e liberă; obligativitatea se verifică doar la trimitere
-    // (handleSubmit + pasul de verificare marchează secțiunile incomplete).
+    // Navigarea între pași e liberă (cu excepția consimțămintelor); restul
+    // obligativității se verifică la trimitere (handleSubmit + pasul de verificare).
+    if (consentBlocks(step + 1)) return
     await persist()
     goToStep(Math.min(step + 1, REVIEW_STEP), 1)
   }
@@ -235,12 +267,14 @@ export function ApplicationForm() {
 
   // „Modifică" din pasul de verificare → sare la secțiunea respectivă.
   async function editSection(idx: number) {
+    if (consentBlocks(idx)) return
     await persist()
     goToStep(idx, idx > step ? 1 : -1)
   }
 
   // Scurtătură „înapoi la verificare" (disponibilă după ce a ajuns la pasul final).
   async function goToReview() {
+    if (consentBlocks(REVIEW_STEP)) return
     await persist()
     goToStep(REVIEW_STEP, 1)
   }
