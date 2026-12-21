@@ -15,8 +15,8 @@ import type {
 
 const TZ = "Europe/Bucharest"
 const DAY_MS = 86_400_000
-// Pragul minim pentru lista „Aproape gata"; clientul filtrează mai departe (60/70/80%).
-const NEAR_COMPLETE_PERCENT = 60
+// Pragul minim pentru lista „Aproape gata"; clientul filtrează mai departe (80/90%).
+const NEAR_COMPLETE_PERCENT = 80
 
 const STATUSES: ApplicationStatus[] = ["draft", "submitted", "under_review", "accepted", "rejected", "waitlist"]
 
