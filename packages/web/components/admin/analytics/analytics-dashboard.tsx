@@ -422,7 +422,7 @@ function DailySection({ daily }: { daily: AnalyticsOverview["daily"] }) {
 const NEAR_THRESHOLDS = [80, 90] as const
 
 function NearCompleteSection({ items }: { items: NearCompleteCandidate[] }) {
-  const [threshold, setThreshold] = useState<number>(80)
+  const [threshold, setThreshold] = useState<number>(90)
   const [open, setOpen] = useState<Set<string>>(new Set())
   const shown = useMemo(() => items.filter((i) => i.percent >= threshold), [items, threshold])
 
