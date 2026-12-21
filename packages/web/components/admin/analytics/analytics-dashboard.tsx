@@ -419,10 +419,10 @@ function DailySection({ daily }: { daily: AnalyticsOverview["daily"] }) {
 // ── Lista principală: aproape gata, dar netrimise ────────────────────────────
 
 // Praguri pentru lista „Aproape gata" (serverul trimite draft-urile de la 80% în sus).
-const NEAR_THRESHOLDS = [80, 90] as const
+const NEAR_THRESHOLDS = [80, 90, 95] as const
 
 function NearCompleteSection({ items }: { items: NearCompleteCandidate[] }) {
-  const [threshold, setThreshold] = useState<number>(90)
+  const [threshold, setThreshold] = useState<number>(95)
   const [open, setOpen] = useState<Set<string>>(new Set())
   const shown = useMemo(() => items.filter((i) => i.percent >= threshold), [items, threshold])
 
