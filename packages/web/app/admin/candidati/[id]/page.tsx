@@ -10,7 +10,7 @@ export default async function AdminCandidatDetailPage({ params }: { params: { id
 
   return (
     <div className="container py-12">
-      <CandidateDetail id={params.id} canScore={isSuperUser} canDelete={isSuperUser} />
+      <CandidateDetail id={params.id} canScore={isSuperUser} canDelete={isSuperUser} canEdit={isSuperUser} />
     </div>
   )
 }

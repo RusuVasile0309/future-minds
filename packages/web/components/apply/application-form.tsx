@@ -649,7 +649,7 @@ function IncomeSummary({ answers }: { answers: Record<string, AnswerValue> }) {
 }
 
 // Câmp dezactivat prin reguli (ex.: „mă susține financiar" când părintele e decedat).
-function isFieldDisabled(field: FormField, answers: Record<string, AnswerValue>): boolean {
+export function isFieldDisabled(field: FormField, answers: Record<string, AnswerValue>): boolean {
   if (field.key === "mother_supports") return answers.mother_deceased === true
   if (field.key === "father_supports") return answers.father_deceased === true
   // Data nașterii e read-only cu buletin românesc (se completează din CNP); altfel se introduce manual.
@@ -689,7 +689,7 @@ function isStepComplete(
   return true
 }
 
-function FieldRow({
+export function FieldRow({
   field,
   error,
   children,

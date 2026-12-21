@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { adminApplicationsApi } from "./applications.api"
-import type { ApplicationStatus, EvaluatorScores } from "@fm/shared"
+import type { AnswerValue, ApplicationStatus, EvaluatorScores } from "@fm/shared"
 
 const LIST_KEY = ["admin", "applications"]
 const detailKey = (id: string) => ["admin", "application", id]
@@ -60,6 +60,45 @@ export function useSetEvaluatorScores(id: string) {
     onSuccess: (res) => {
       if (!res.success) return
       qc.invalidateQueries({ queryKey: detailKey(id) })
+    },
+  })
+}
+
+// ── Editarea aplicației de către SUPER_USER ──────────────────────────────────
+
+export function useAdminUpdateAnswers(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (answers: Record<string, AnswerValue>) => adminApplicationsApi.updateAnswers(id, answers),
+    onSuccess: (res) => {
+      if (!res.success) return
+      qc.invalidateQueries({ queryKey: detailKey(id) })
+      qc.invalidateQueries({ queryKey: LIST_KEY })
+    },
+  })
+}
+
+export function useAdminUploadFile(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ file, fieldKey }: { file: File; fieldKey: string }) =>
+      adminApplicationsApi.uploadFile(id, file, fieldKey),
+    onSuccess: (res) => {
+      if (!res.success) return
+      qc.invalidateQueries({ queryKey: detailKey(id) })
+      qc.invalidateQueries({ queryKey: LIST_KEY })
+    },
+  })
+}
+
+export function useAdminDeleteFile(id: string) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: (fileId: string) => adminApplicationsApi.deleteFile(id, fileId),
+    onSuccess: (res) => {
+      if (!res.success) return
+      qc.invalidateQueries({ queryKey: detailKey(id) })
+      qc.invalidateQueries({ queryKey: LIST_KEY })
     },
   })
 }

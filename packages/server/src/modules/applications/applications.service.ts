@@ -2,7 +2,13 @@ import { sql } from "../../database/db"
 import { SettingsService } from "../settings/settings.service"
 import { FilesService } from "../files/files.service"
 import { sendApplicationConfirmation } from "../../lib/email"
-import { FORM_SCHEMA, INCOME_PER_MEMBER_THRESHOLD } from "@fm/shared"
+import {
+  FORM_SCHEMA,
+  INCOME_PER_MEMBER_THRESHOLD,
+  applyCnpBirthDate,
+  applyComputedFields,
+  applyParentRules,
+} from "@fm/shared"
 import { computeCompletion, incomeOverThreshold, invalidValues, missingRequired } from "./completion"
 import type {
   Application,
@@ -316,6 +322,32 @@ export class ApplicationsService {
     if (!STATUSES.includes(status)) throw new ApplicationError(`Status invalid: ${status}`)
     const [row] = await sql`
       UPDATE applications SET status = ${status}, updated_at = NOW() WHERE id = ${id} RETURNING *
+    `
+    if (!row) throw new ApplicationError("Aplicația nu există", 404)
+    return toApplication(row)
+  }
+
+  // Corectarea răspunsurilor de către SUPER_USER (impus în rută), indiferent de
+  // status — inclusiv pe aplicații deja trimise. Câmpurile derivate (media Bac,
+  // data nașterii din CNP, regulile părinților) se recalculează ca în formular.
+  // Nu cere câmpurile obligatorii (comisia poate corecta parțial), dar respinge
+  // valorile cu format invalid, ca să nu strice scoring-ul.
+  static async adminUpdateAnswers(id: string, answers: Record<string, AnswerValue>): Promise<Application> {
+    const next = { ...answers }
+    applyComputedFields(next)
+    applyCnpBirthDate(next)
+    applyParentRules(next)
+
+    const invalid = invalidValues(FORM_SCHEMA, next)
+    if (invalid.length > 0) {
+      throw new ApplicationError(`Valori invalide: ${invalid.join(", ")}`, 400)
+    }
+
+    const [row] = await sql`
+      UPDATE applications
+      SET answers = ${JSON.stringify(next)}::jsonb, updated_at = NOW()
+      WHERE id = ${id}
+      RETURNING *
     `
     if (!row) throw new ApplicationError("Aplicația nu există", 404)
     return toApplication(row)

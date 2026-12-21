@@ -1,5 +1,13 @@
 import { apiRequest } from "../utils/request"
-import type { ApplicationSummary, ApplicationDetail, ApplicationStatus, EvaluatorScores } from "@fm/shared"
+import type {
+  AnswerValue,
+  Application,
+  ApplicationFile,
+  ApplicationSummary,
+  ApplicationDetail,
+  ApplicationStatus,
+  EvaluatorScores,
+} from "@fm/shared"
 
 export const adminApplicationsApi = {
   list: () => apiRequest<ApplicationSummary[]>("/api/admin/applications"),
@@ -17,6 +25,28 @@ export const adminApplicationsApi = {
       method: "PATCH",
       body: JSON.stringify(scores),
     }),
+
+  // ── Editare (SUPER_USER) ──
+  updateAnswers: (id: string, answers: Record<string, AnswerValue>) =>
+    apiRequest<Application>(`/api/admin/applications/${id}/answers`, {
+      method: "PUT",
+      body: JSON.stringify({ answers }),
+    }),
+
+  // Upload multipart — fără header JSON, browser-ul setează boundary-ul.
+  uploadFile: (id: string, file: File, fieldKey: string) => {
+    const fd = new FormData()
+    fd.append("file", file)
+    fd.append("fieldKey", fieldKey)
+    return apiRequest<ApplicationFile>(`/api/admin/applications/${id}/files`, {
+      method: "POST",
+      body: fd,
+      headers: {},
+    })
+  },
+
+  deleteFile: (id: string, fileId: string) =>
+    apiRequest(`/api/admin/applications/${id}/files/${fileId}`, { method: "DELETE" }),
 
   fileUrl: (id: string, fileId: string) =>
     apiRequest<{ url: string }>(`/api/admin/applications/${id}/files/${fileId}`),

@@ -87,3 +87,8 @@ export interface ApplicationDetail extends Application {
   /** Schema după care se randează răspunsurile (snapshot-ul versiunii completate). */
   sections: FormSection[]
 }
+
+// Documente suplimentare adăugate de SUPER_USER din portalul admin, care nu
+// corespund unui câmp de fișier din formular (ex. o adeverință cerută ulterior).
+export const ADMIN_EXTRA_FILE_KEY = "admin_extra"
+export const ADMIN_EXTRA_FILE_LABEL = "Documente adăugate de comisie"

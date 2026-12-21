@@ -1,6 +1,6 @@
 import { PDFDocument, PDFFont, PDFPage, rgb, degrees, type RGB } from "pdf-lib"
 import fontkit from "@pdf-lib/fontkit"
-import { FORM_SCHEMA, effectiveValue, fieldForAnswers, isFieldVisible } from "@fm/shared"
+import { ADMIN_EXTRA_FILE_KEY, ADMIN_EXTRA_FILE_LABEL, FORM_SCHEMA, effectiveValue, fieldForAnswers, isFieldVisible } from "@fm/shared"
 import type { AnswerValue, ApplicationDetail, ApplicationFile, ApplicationStatus, FormField } from "@fm/shared"
 import { NOTO_SANS_REGULAR, NOTO_SANS_BOLD } from "./fonts"
 
@@ -366,7 +366,9 @@ export async function buildApplicationPdf(
   // ── Partea 2: anexele ─────────────────────────────────────────────────────
   for (const [i, annex] of ordered.entries()) {
     const field = FORM_SCHEMA.flatMap((s) => s.fields).find((f) => f.key === annex.file.fieldKey)
-    const title = `Anexa ${i + 1} · ${field?.label ?? annex.file.fieldKey}`
+    const label =
+      field?.label ?? (annex.file.fieldKey === ADMIN_EXTRA_FILE_KEY ? ADMIN_EXTRA_FILE_LABEL : annex.file.fieldKey)
+    const title = `Anexa ${i + 1} · ${label}`
     await appendAnnex(doc, annex, title, { regular, bold, clean })
   }
 

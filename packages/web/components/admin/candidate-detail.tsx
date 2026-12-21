@@ -3,7 +3,7 @@
 import { useState } from "react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
-import { ArrowLeft, Check, Download, FileDown, Loader2, Mail, Phone, Trash2 } from "lucide-react"
+import { ArrowLeft, Check, Download, FileDown, Loader2, Mail, Pencil, Phone, Trash2 } from "lucide-react"
 import {
   useCandidate,
   useUpdateCandidateStatus,
@@ -12,8 +12,9 @@ import {
   adminApplicationsApi,
 } from "@/app/network/admin"
 import { StatusBadge } from "@/components/apply/status-badge"
+import { CandidateEditor } from "@/components/admin/candidate-editor"
 import { cn } from "@/lib/utils"
-import { effectiveValue, isFieldVisible } from "@fm/shared"
+import { ADMIN_EXTRA_FILE_KEY, ADMIN_EXTRA_FILE_LABEL, effectiveValue, isFieldVisible } from "@fm/shared"
 import type {
   AnswerValue,
   ApplicationDetail,
@@ -40,10 +41,12 @@ export function CandidateDetail({
   id,
   canScore = false,
   canDelete = false,
+  canEdit = false,
 }: {
   id: string
   canScore?: boolean
   canDelete?: boolean
+  canEdit?: boolean
 }) {
   const router = useRouter()
   const { data, isLoading, error } = useCandidate(id)
@@ -51,6 +54,7 @@ export function CandidateDetail({
   const removeApplication = useDeleteApplication()
   const [statusError, setStatusError] = useState<string | null>(null)
   const [deleteError, setDeleteError] = useState<string | null>(null)
+  const [editing, setEditing] = useState(false)
 
   if (isLoading) return <p className="text-muted-foreground">Se încarcă aplicația…</p>
   if (error) return <p className="text-destructive">Nu am putut încărca aplicația. Încearcă din nou.</p>
@@ -110,6 +114,16 @@ export function CandidateDetail({
             <StatusBadge status={data.status} />
             <p className="mt-2 text-xs text-muted-foreground">Trimisă: {formatDate(data.submittedAt)}</p>
             {data.status !== "draft" ? <ExportPdfButton applicationId={data.id} /> : null}
+            {canEdit && !editing ? (
+              <div className="mt-3">
+                <button
+                  onClick={() => setEditing(true)}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-border bg-background px-3 py-1.5 text-sm font-medium text-foreground transition-colors hover:border-brand-light"
+                >
+                  <Pencil className="size-4" /> Editează aplicația
+                </button>
+              </div>
+            ) : null}
           </div>
         </div>
 
@@ -159,7 +173,11 @@ export function CandidateDetail({
       </div>
 
       {/* Răspunsuri pe secțiuni (+ notarea evaluatorului pe scrisori și implicare) */}
-      <ScoredSections detail={data} canScore={canScore} />
+      {editing ? (
+        <CandidateEditor detail={data} onClose={() => setEditing(false)} />
+      ) : (
+        <ScoredSections detail={data} canScore={canScore} />
+      )}
     </div>
   )
 }
@@ -241,6 +259,14 @@ function ScoredSections({ detail, canScore }: { detail: ApplicationDetail; canSc
           </dl>
         </div>
       ))}
+      {filesByField(ADMIN_EXTRA_FILE_KEY).length > 0 ? (
+        <div className="rounded-2xl border border-border bg-card p-6">
+          <h2 className="font-serif text-lg font-medium">{ADMIN_EXTRA_FILE_LABEL}</h2>
+          <div className="mt-4 text-sm">
+            <FileList applicationId={detail.id} files={filesByField(ADMIN_EXTRA_FILE_KEY)} />
+          </div>
+        </div>
+      ) : null}
     </div>
   )
 }
