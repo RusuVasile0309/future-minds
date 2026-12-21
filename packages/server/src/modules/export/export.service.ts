@@ -11,6 +11,19 @@ export const exportFileNameOf = (applicationId: string, variant: PdfVariant) =>
   variant === "short" ? `${applicationId}-scurt.pdf` : `${applicationId}.pdf`
 export const exportKeyOf = (applicationId: string, variant: PdfVariant) => `exports/${exportFileNameOf(applicationId, variant)}`
 
+// Numele cu care se descarcă PDF-ul: numele candidatului (ASCII, fără diacritice —
+// e pus în Content-Disposition), ex. „Popescu_Ion.pdf" / „Popescu_Ion-scurt.pdf".
+// Fără nume utilizabil, rămâne id-ul aplicației. Cheia din R2 rămâne după id.
+export function exportDownloadNameOf(fullName: string, applicationId: string, variant: PdfVariant): string {
+  const slug = fullName
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^A-Za-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+  const base = slug || applicationId
+  return variant === "short" ? `${base}-scurt.pdf` : `${base}.pdf`
+}
+
 // Câte fișiere descărcăm din R2 în paralel.
 const DOWNLOAD_CONCURRENCY = 4
 
@@ -49,7 +62,7 @@ export class ExportService {
     const pdf = await buildApplicationPdf(detail, fullName, annexes, variant)
 
     const key = exportKeyOf(id, variant)
-    const fileName = exportFileNameOf(id, variant)
+    const fileName = exportDownloadNameOf(fullName, id, variant)
     await putObject(key, pdf, "application/pdf")
     return { url: await getSignedUrl(key, 300, fileName), fileName }
   }

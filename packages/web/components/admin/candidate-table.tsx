@@ -341,7 +341,7 @@ interface BulkState {
 const BULK_CONCURRENCY = 2
 
 // Generează PDF-urile pe rând prin același endpoint ca exportul individual și le
-// descarcă pe fiecare ca fișier separat (<id-aplicație>.pdf, sau <id>-scurt.pdf
+// descarcă pe fiecare ca fișier separat (<Nume_Prenume>.pdf, sau <Nume_Prenume>-scurt.pdf
 // pentru varianta scurtă). Descărcarea se face
 // printr-un iframe ascuns: linkul semnat are Content-Disposition: attachment, iar
 // iframe-urile nu se anulează unul pe altul cum ar face navigarea paginii.
