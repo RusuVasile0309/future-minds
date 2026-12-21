@@ -4,6 +4,7 @@ import { useMemo, useState } from "react"
 import Link from "next/link"
 import { AlertTriangle, ArrowRight, ChevronDown, ChevronUp, RefreshCw } from "lucide-react"
 import { useAnalytics } from "@/app/network/admin"
+import { Pagination, usePagination } from "@/components/admin/pagination"
 import { cn } from "@/lib/utils"
 import type { AnalyticsOverview, ApplicationStatus, CountItem, NearCompleteCandidate } from "@fm/shared"
 
@@ -420,11 +421,14 @@ function DailySection({ daily }: { daily: AnalyticsOverview["daily"] }) {
 
 // Praguri pentru lista „Aproape gata" (serverul trimite draft-urile de la 80% în sus).
 const NEAR_THRESHOLDS = [80, 90, 95] as const
+// Câți candidați pe pagină în lista „Aproape gata" (0 = toți).
+const NEAR_PAGE_SIZES = [25, 50, 100, 0] as const
 
 function NearCompleteSection({ items }: { items: NearCompleteCandidate[] }) {
   const [threshold, setThreshold] = useState<number>(95)
   const [open, setOpen] = useState<Set<string>>(new Set())
   const shown = useMemo(() => items.filter((i) => i.percent >= threshold), [items, threshold])
+  const { pageItems, ...pagination } = usePagination(shown, 25)
 
   function toggle(id: string) {
     setOpen((s) => {
@@ -467,7 +471,7 @@ function NearCompleteSection({ items }: { items: NearCompleteCandidate[] }) {
         </p>
       ) : (
         <ul className="divide-y divide-border/60 border-t border-border">
-          {shown.map((c) => {
+          {pageItems.map((c) => {
             const required = c.missing.filter((m) => m.required)
             const optional = c.missing.filter((m) => !m.required)
             const expanded = open.has(c.applicationId)
@@ -546,6 +550,8 @@ function NearCompleteSection({ items }: { items: NearCompleteCandidate[] }) {
           })}
         </ul>
       )}
+
+      <Pagination {...pagination} pageSizes={NEAR_PAGE_SIZES} />
 
       {shown.length ? (
         <p className="border-t border-border px-6 py-3 text-sm text-muted-foreground">

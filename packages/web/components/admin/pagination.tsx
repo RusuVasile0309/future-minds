@@ -31,7 +31,8 @@ export function Pagination({
   total,
   setPage,
   setPageSize,
-}: Omit<ReturnType<typeof usePagination>, "pageItems">) {
+  pageSizes = PAGE_SIZES,
+}: Omit<ReturnType<typeof usePagination>, "pageItems"> & { pageSizes?: readonly number[] }) {
   if (total === 0) return null
   const from = pageSize ? page * pageSize + 1 : 1
   const to = pageSize ? Math.min(total, (page + 1) * pageSize) : total
@@ -45,7 +46,7 @@ export function Pagination({
           onChange={(e) => setPageSize(Number(e.target.value))}
           className="h-8 rounded-lg border border-input bg-background px-2 text-sm"
         >
-          {PAGE_SIZES.map((s) => (
+          {pageSizes.map((s) => (
             <option key={s} value={s}>
               {s || "Toți"}
             </option>
