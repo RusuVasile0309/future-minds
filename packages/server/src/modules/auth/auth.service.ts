@@ -1,9 +1,15 @@
 import bcrypt from "bcryptjs"
+import { createHash, randomBytes } from "crypto"
 import { sql } from "../../database/db"
 import { FilesService } from "../files/files.service"
 import type { User, UserRole, RefreshToken, VerificationToken } from "@fm/shared"
 
 const BCRYPT_ROUNDS = 12
+// Cât e valabil un link de resetare a parolei.
+const RESET_TOKEN_TTL_MS = 60 * 60 * 1000 // 1 oră
+
+// În DB stocăm doar hash-ul tokenului: o scurgere a tabelei nu dă linkuri valide.
+const hashToken = (token: string) => createHash("sha256").update(token).digest("hex")
 
 export function toUser(row: Record<string, unknown>): User {
   return {
@@ -159,6 +165,56 @@ export class AuthService {
 
     const ok = await bcrypt.compare(password, row.password as string)
     return ok ? toUser(row) : null
+  }
+
+  // ── Resetare parolă ──────────────────────────────────────────────────────────
+
+  // Creează un token de resetare pentru email (invalidează tokenurile anterioare)
+  // și întoarce tokenul brut, de pus în link. `null` dacă nu există cont.
+  static async createPasswordResetToken(email: string): Promise<string | null> {
+    const user = await AuthService.getUserByEmail(email)
+    if (!user) return null
+
+    const token = randomBytes(32).toString("hex")
+    const expiresAt = new Date(Date.now() + RESET_TOKEN_TTL_MS).toISOString()
+    await sql`DELETE FROM password_reset_tokens WHERE email = ${email} OR expires_at < NOW()`
+    await sql`
+      INSERT INTO password_reset_tokens (email, token, expires_at)
+      VALUES (${email}, ${hashToken(token)}, ${expiresAt})
+    `
+    return token
+  }
+
+  // Linkul e încă valid? (folosit de pagina de resetare, fără a consuma tokenul)
+  static async isPasswordResetTokenValid(token: string): Promise<boolean> {
+    const [row] = await sql`
+      SELECT 1 FROM password_reset_tokens WHERE token = ${hashToken(token)} AND expires_at > NOW()
+    `
+    return !!row
+  }
+
+  // Consumă tokenul (o singură folosire) și setează parola nouă. Deloghează
+  // celelalte sesiuni (refresh tokens) și resetează limita de login.
+  // Întoarce `false` dacă tokenul e invalid sau expirat.
+  static async resetPasswordWithToken(token: string, newPassword: string): Promise<boolean> {
+    const [row] = await sql`
+      DELETE FROM password_reset_tokens
+      WHERE token = ${hashToken(token)} AND expires_at > NOW()
+      RETURNING email
+    `
+    if (!row) return false
+    const email = row.email as string
+
+    const hashed = await bcrypt.hash(newPassword, BCRYPT_ROUNDS)
+    const [user] = await sql`
+      UPDATE users SET password = ${hashed} WHERE email = ${email} RETURNING id
+    `
+    if (!user) return false
+
+    await sql`DELETE FROM password_reset_tokens WHERE email = ${email}`
+    await AuthService.deleteAllRefreshTokensForUser(user.id as string)
+    await AuthService.clearRateLimit(`login:${email}`)
+    return true
   }
 
   // ── Rate limiting (brute-force login) ────────────────────────────────────────

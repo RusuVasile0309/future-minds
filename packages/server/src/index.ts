@@ -9,6 +9,7 @@ export { RankingService, RankingError } from "./modules/ranking/ranking.service"
 export { computeIncomePerMember, rankAll, INCOME_KEY, DEFAULT_INCOME_CONFIG } from "./modules/ranking/scoring"
 export { StorageError, ALLOWED_DOC_TYPES } from "./lib/storage"
 export { sendApplicationConfirmation } from "./lib/email"
+export { sendPasswordResetEmail } from "./lib/password-reset-email"
 export { AnalyticsService } from "./modules/analytics/analytics.service"
 export { EmailsService, EmailError, BULK_EMAIL_BATCH_SIZE } from "./modules/emails/emails.service"
 

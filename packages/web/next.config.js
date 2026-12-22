@@ -11,6 +11,8 @@ const ROUTE_MAP = [
   { ro: "/autentificare/intra", en: "/auth/sign-in" },
   { ro: "/autentificare/inregistrare", en: "/auth/sign-up" },
   { ro: "/autentificare/eroare", en: "/auth/error" },
+  { ro: "/autentificare/parola-uitata", en: "/auth/forgot-password" },
+  { ro: "/autentificare/resetare-parola", en: "/auth/reset-password" },
 ]
 
 const nextConfig = {

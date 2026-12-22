@@ -1,5 +1,6 @@
 "use client"
 
+import Link from "next/link"
 import { useFormState, useFormStatus } from "react-dom"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -43,7 +44,12 @@ export function CredentialsForm() {
       </div>
 
       <div className="space-y-1.5">
-        <Label htmlFor="password">Parolă</Label>
+        <div className="flex items-center justify-between">
+          <Label htmlFor="password">Parolă</Label>
+          <Link href="/autentificare/parola-uitata" className="text-xs font-medium text-primary hover:underline">
+            Ai uitat parola?
+          </Link>
+        </div>
         <PasswordInput
           id="password"
           name="password"
