@@ -43,7 +43,7 @@ export function DeadlineCountdown({ className }: { className?: string }) {
 
   if (left?.done) {
     return (
-      <p className={cn("text-sm font-medium text-muted-foreground", className)}>
+      <p className={cn("text-center text-sm font-medium text-muted-foreground sm:text-left", className)}>
         Înscrierile s-au închis.
       </p>
     )
@@ -57,7 +57,15 @@ export function DeadlineCountdown({ className }: { className?: string }) {
   ]
 
   return (
-    <div className={cn("flex flex-wrap items-center gap-x-4 gap-y-2", className)} role="timer" aria-live="off">
+    <div
+      className={cn(
+        // Pe mobil: centrat, eticheta deasupra cutiilor; de la `sm` în sus: pe un rând, aliniat stânga.
+        "flex flex-col items-center gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4",
+        className
+      )}
+      role="timer"
+      aria-live="off"
+    >
       <span className="flex items-center gap-2 text-sm text-muted-foreground">
         <Clock className="size-4 shrink-0 text-primary" />
         Înscrierile se închid în
