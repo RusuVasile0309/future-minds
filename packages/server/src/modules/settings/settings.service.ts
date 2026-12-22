@@ -1,4 +1,5 @@
 import { sql } from "../../database/db"
+import { isPastApplicationDeadline } from "@fm/shared"
 
 const APPLICATIONS_OPEN_KEY = "applications_open"
 const CURRENT_COHORT_KEY = "current_cohort"
@@ -18,8 +19,10 @@ export class SettingsService {
     `
   }
 
-  // Fereastra de înscriere. Implicit închisă până e deschisă explicit.
+  // Fereastra de înscriere. Implicit închisă până e deschisă explicit, și închisă
+  // automat după termenul-limită (APPLICATION_DEADLINE), indiferent de setare.
   static async getApplicationsOpen(): Promise<boolean> {
+    if (isPastApplicationDeadline()) return false
     const value = await this.getSetting<boolean>(APPLICATIONS_OPEN_KEY)
     return value === true
   }

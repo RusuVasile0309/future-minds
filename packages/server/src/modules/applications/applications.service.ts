@@ -8,6 +8,7 @@ import {
   applyCnpBirthDate,
   applyComputedFields,
   applyParentRules,
+  isPastApplicationDeadline,
 } from "@fm/shared"
 import { computeCompletion, incomeOverThreshold, invalidValues, missingRequired } from "./completion"
 import type {
@@ -150,6 +151,12 @@ export class ApplicationsService {
 
   static async submit(userId: string): Promise<Application> {
     console.info(`[applications] submit() start userId=${userId}`)
+    if (isPastApplicationDeadline()) {
+      throw new ApplicationError(
+        "Termenul de înscriere a expirat (23 decembrie 2026, ora 23:59). Aplicația nu mai poate fi trimisă.",
+        403
+      )
+    }
     if (!(await SettingsService.getApplicationsOpen())) {
       throw new ApplicationError("Înscrierile sunt închise momentan.", 403)
     }
