@@ -43,7 +43,10 @@
 | `bac_grade_2` | Nota 2 | number | ✅ | opțional | step 0.01, min 1.00, max 10.00 |
 | `bac_subject_3` | Disciplina 3 | select | ✅ | – | **exclude** `subject_1` + `subject_2` |
 | `bac_grade_3` | Nota 3 | number | ✅ | opțional | step 0.01, min 1.00, max 10.00 |
-| `bac_average` | Media Bac | number | ✅ | ✅ | mai mare = mai bine |
+| `bac_mother_tongue` | Am susținut și proba de Limba și literatura maternă | boolean (bifă) | – | – | proba E)b), doar elevii care au studiat în limba unei minorități |
+| `bac_subject_4` | Limba maternă | select | ✅ dacă bifat | – | vizibil doar cu bifa; maghiară, germană, ucraineană, sârbă, slovacă, croată, turcă, altă limbă |
+| `bac_grade_4` | Nota 4 (limba maternă) | number | ✅ dacă bifat | – | vizibil doar cu bifa |
+| `bac_average` | Media Bac | number | ✅ | ✅ | calculată: media celor 3 sau 4 note scrise (nota 4 doar dacă e vizibilă); mai mare = mai bine |
 | `highschool_average` | Media generală liceu | number | ✅ | ✅ | mai mare = mai bine |
 
 ## Secțiunea 4 — Facultate (cascadă pe 3 niveluri)

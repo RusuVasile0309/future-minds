@@ -26,7 +26,6 @@ export const COUNTIES: string[] = [
 // ── Disciplinele examenului de Bacalaureat (dropdown-uri cu excludere reciprocă) ──
 export const BAC_SUBJECTS: string[] = [
   "Limba și literatura română",
-  "Limba și literatura maternă",
   "Matematică",
   "Informatică",
   "Fizică",
@@ -42,9 +41,22 @@ export const BAC_SUBJECTS: string[] = [
   "Limba engleză",
   "Limba franceză",
   "Limba germană",
-  "Limba maghiară",
   "Limba italiană",
   "Limba spaniolă",
+]
+
+// Limbile la care se susține proba scrisă E)b) „Limba și literatura maternă" —
+// doar elevii care au studiat în limba unei minorități naționale. Proba se adaugă
+// celor 3 probe scrise obișnuite, iar media Bac devine media celor 4 note.
+export const BAC_MOTHER_TONGUES: string[] = [
+  "Limba și literatura maghiară",
+  "Limba și literatura germană",
+  "Limba și literatura ucraineană",
+  "Limba și literatura sârbă",
+  "Limba și literatura slovacă",
+  "Limba și literatura croată",
+  "Limba și literatura turcă",
+  "Altă limbă maternă",
 ]
 
 const opts = (values: string[]): FieldOption[] => values.map((v) => ({ value: v, label: v }))
@@ -171,6 +183,8 @@ const SECTIONS: SectionSpec[] = [
   {
     id: "bac",
     title: "Rezultate Bacalaureat",
+    description:
+      "Notele de la probele scrise: Limba și literatura română, proba obligatorie a profilului și proba la alegere. Dacă ai studiat în limba unei minorități naționale și ai dat și proba de limba maternă, bifează mai jos și adaug-o ca a 4-a notă.",
     fields: [
       {
         key: "bac_subject_1",
@@ -200,14 +214,41 @@ const SECTIONS: SectionSpec[] = [
       },
       { key: "bac_grade_3", label: "Nota 3", type: "number", required: true, validation: grade, colSpan: 6 },
       {
+        key: "bac_mother_tongue",
+        label: "Am susținut și proba scrisă de Limba și literatura maternă",
+        type: "boolean",
+        checkbox: true,
+        helpText: "Doar pentru elevii care au studiat în limba unei minorități naționale (ex. maghiară, germană).",
+      },
+      {
+        key: "bac_subject_4",
+        label: "Limba maternă",
+        type: "select",
+        required: true,
+        options: opts(BAC_MOTHER_TONGUES),
+        dependsOn: ["bac_mother_tongue"],
+        visibleWhen: { all: [{ field: "bac_mother_tongue", truthy: true }] },
+        colSpan: 6,
+      },
+      {
+        key: "bac_grade_4",
+        label: "Nota 4 (limba maternă)",
+        type: "number",
+        required: true,
+        validation: grade,
+        dependsOn: ["bac_mother_tongue"],
+        visibleWhen: { all: [{ field: "bac_mother_tongue", truthy: true }] },
+        colSpan: 6,
+      },
+      {
         key: "bac_average",
         label: "Media Bacalaureat",
         type: "number",
         required: true,
         scorable: true,
         validation: grade,
-        helpText: "Calculată automat ca media aritmetică a celor 3 note.",
-        computed: { kind: "average", from: ["bac_grade_1", "bac_grade_2", "bac_grade_3"] },
+        helpText: "Calculată automat ca media aritmetică a notelor de la probele scrise (3 sau 4).",
+        computed: { kind: "average", from: ["bac_grade_1", "bac_grade_2", "bac_grade_3", "bac_grade_4"] },
       },
       {
         // Se colectează în continuare, dar NU mai e criteriu de ranking (nov. 2026).
@@ -569,6 +610,8 @@ export function allFields(): FormField[] {
   return FORM_SCHEMA.flatMap((s) => s.fields)
 }
 
+const FIELDS_BY_KEY = new Map(allFields().map((f) => [f.key, f]))
+
 function toNumber(v: unknown): number | null {
   if (typeof v === "number") return Number.isFinite(v) ? v : null
   if (typeof v === "string" && v.trim() !== "") {
@@ -583,7 +626,15 @@ export function computeFieldValue(field: FormField, answers: Record<string, unkn
   const c = field.computed
   if (!c) return null
   if (c.kind === "average") {
-    const nums = c.from.map((k) => toNumber(answers[k])).filter((n): n is number => n !== null)
+    // Câmpurile-sursă ascunse (ex. nota 4 la Bac fără proba de limba maternă) nu
+    // intră în medie, chiar dacă a rămas o valoare veche în răspunsuri.
+    const nums = c.from
+      .filter((k) => {
+        const src = FIELDS_BY_KEY.get(k)
+        return !src || isFieldVisible(src, answers)
+      })
+      .map((k) => toNumber(answers[k]))
+      .filter((n): n is number => n !== null)
     if (nums.length === 0) return null
     const avg = nums.reduce((a, b) => a + b, 0) / nums.length
     return Math.round(avg * 100) / 100
